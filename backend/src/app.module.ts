@@ -8,6 +8,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ExchangeRatesModule } from './modules/exchange-rates/exchange-rates.module';
+import { ScheduleModule } from '@nestjs/schedule';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -39,7 +41,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     NotificationsModule,
     // ReportsModule,
     AuditModule,
-    // ExchangeRatesModule,
+    ExchangeRatesModule,
+    ScheduleModule.forRoot(),
     // UploadsModule,
   ],
 })
