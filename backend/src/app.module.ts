@@ -5,6 +5,9 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { validate } from './config/env.validation';
 import { UsersModule } from './modules/users/users.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { AdminModule } from './modules/admin/admin.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -25,7 +28,7 @@ import { AuthModule } from './modules/auth/auth.module';
     // ── Feature modules ──
     AuthModule,
     UsersModule,           // ← uncommented, inside imports
-    // AdminModule,
+    AdminModule,
     // FlightsModule,
     // FlightBookingsModule,
     // HotelsModule,
@@ -33,9 +36,9 @@ import { AuthModule } from './modules/auth/auth.module';
     // PaymentsModule,
     // ItinerariesModule,
     // BlogModule,
-    // NotificationsModule,
+    NotificationsModule,
     // ReportsModule,
-    // AuditModule,
+    AuditModule,
     // ExchangeRatesModule,
     // UploadsModule,
   ],
