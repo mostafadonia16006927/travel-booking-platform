@@ -3,7 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { validate } from './config/env.validation';
-
+import { UsersModule } from './modules/users/users.module';
+import { AuthModule } from './modules/auth/auth.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -21,9 +22,9 @@ import { validate } from './config/env.validation';
 
     EventEmitterModule.forRoot(),
 
-    // ── Feature modules (added as each member implements them) ──
-    // AuthModule,
-    // UsersModule,
+    // ── Feature modules ──
+    AuthModule,
+    UsersModule,           // ← uncommented, inside imports
     // AdminModule,
     // FlightsModule,
     // FlightBookingsModule,
