@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, Types } from 'mongoose';
+import { BlogImageLink, BlogImageLinkSchema } from './blog-image.schema';
 
 export enum BlogPostStatus {
   Draft = 'draft',
@@ -25,6 +26,9 @@ export class BlogPost {
 
   @Prop({ type: [String], default: [] })
   tags: string[];
+
+  @Prop({ type: [BlogImageLinkSchema], default: [] })
+  images: BlogImageLink[];
 
   @Prop({ default: false })
   hidden: boolean;
