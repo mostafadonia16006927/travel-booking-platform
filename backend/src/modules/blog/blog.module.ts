@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { AuthorsController } from './authors.controller';
+import { BlogAuthorsService } from './blog-authors.service';
 import { BlogImageService } from './blog-image.service';
 import { ImagesController } from './images.controller';
 import { BlogImage, BlogImageSchema } from './schemas/blog-image.schema';
@@ -28,7 +30,13 @@ import { BlogPost, BlogPostSchema } from './schemas/blog-post.schema';
     CommentsController,
     LikesController,
     ImagesController,
+    AuthorsController,
   ],
-  providers: [BlogService, BlogInteractionsService, BlogImageService],
+  providers: [
+    BlogService,
+    BlogInteractionsService,
+    BlogImageService,
+    BlogAuthorsService,
+  ],
 })
 export class BlogModule {}
