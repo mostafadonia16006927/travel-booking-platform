@@ -16,6 +16,8 @@ import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
 import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 import { ReorderItineraryDaysDto } from './dto/reorder-itinerary-days.dto';
+import { CreateItineraryActivityDto } from './dto/create-itinerary-activity.dto';
+import { UpdateItineraryActivityDto } from './dto/update-itinerary-activity.dto';
 import { ItinerariesService } from './itineraries.service';
 
 @ApiTags('Itineraries')
@@ -89,5 +91,47 @@ export class ItinerariesController {
     @Param('dayId') dayId: string,
   ) {
     return this.itinerariesService.deleteDay(userId, id, dayId);
+  }
+
+  @Post(':id/days/:dayId/activities')
+  addActivity(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Body() dto: CreateItineraryActivityDto,
+  ) {
+    return this.itinerariesService.addActivity(userId, id, dayId, dto);
+  }
+
+  @Patch(':id/days/:dayId/activities/:activityId')
+  updateActivity(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('activityId') activityId: string,
+    @Body() dto: UpdateItineraryActivityDto,
+  ) {
+    return this.itinerariesService.updateActivity(
+      userId,
+      id,
+      dayId,
+      activityId,
+      dto,
+    );
+  }
+
+  @Delete(':id/days/:dayId/activities/:activityId')
+  deleteActivity(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('activityId') activityId: string,
+  ) {
+    return this.itinerariesService.deleteActivity(
+      userId,
+      id,
+      dayId,
+      activityId,
+    );
   }
 }

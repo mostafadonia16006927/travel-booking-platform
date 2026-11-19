@@ -215,4 +215,97 @@ export class ItinerariesService {
 
     return itinerary.save();
   }
+  async addActivity(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    dto: CreateItineraryActivityDto,
+  ) {
+    if (!isValidObjectId(dayId)) {
+      throw new BadRequestException('Invalid day ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    day.activities.push({
+      name: dto.name.trim(),
+      description: dto.description?.trim() || '',
+      time: dto.time?.trim() || null,
+      cost: dto.cost ?? null,
+      currency: dto.currency?.trim().toUpperCase() || null,
+    });
+
+    return itinerary.save();
+  }
+
+  async updateActivity(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    activityId: string,
+    dto: UpdateItineraryActivityDto,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(activityId)) {
+      throw new BadRequestException('Invalid day or activity ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    const activity = (day.activities as any).id(activityId);
+
+    if (!activity) {
+      throw new NotFoundException('Activity not found.');
+    }
+
+    if (dto.name !== undefined) activity.name = dto.name.trim();
+    if (dto.description !== undefined) {
+      activity.description = dto.description.trim();
+    }
+    if (dto.time !== undefined) activity.time = dto.time.trim() || null;
+    if (dto.cost !== undefined) activity.cost = dto.cost;
+    if (dto.currency !== undefined) {
+      activity.currency = dto.currency.trim().toUpperCase() || null;
+    }
+
+    return itinerary.save();
+  }
+
+  async deleteActivity(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    activityId: string,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(activityId)) {
+      throw new BadRequestException('Invalid day or activity ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    const activity = (day.activities as any).id(activityId);
+
+    if (!activity) {
+      throw new NotFoundException('Activity not found.');
+    }
+
+    (day.activities as any).pull(activityId);
+
+    return itinerary.save();
+  }
 }
+

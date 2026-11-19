@@ -4,6 +4,26 @@ import { HydratedDocument, Types } from 'mongoose';
 export type ItineraryDocument = HydratedDocument<Itinerary>;
 
 @Schema({ _id: true })
+export class ItineraryActivity {
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  name: string;
+
+  @Prop({ type: String, trim: true, maxlength: 2000, default: '' })
+  description: string;
+
+  @Prop({ type: String, default: null })
+  time: string | null;
+
+  @Prop({ type: Number, min: 0, default: null })
+  cost: number | null;
+
+  @Prop({ type: String, uppercase: true, maxlength: 3, default: null })
+  currency: string | null;
+}
+export const ItineraryActivitySchema =
+  SchemaFactory.createForClass(ItineraryActivity);
+
+@Schema({ _id: true })
 export class ItineraryDay {
   @Prop({ required: true, min: 1, max: 60 })
   dayNumber: number;
@@ -16,8 +36,10 @@ export class ItineraryDay {
 
   @Prop({ type: String, trim: true, maxlength: 2000, default: '' })
   notes: string;
-}
 
+  @Prop({ type: [ItineraryActivitySchema], default: [] })
+  activities: ItineraryActivity[];
+}
 export const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);
 
 @Schema({ timestamps: true })
@@ -48,5 +70,4 @@ export class Itinerary {
   @Prop({ type: [ItineraryDaySchema], default: [] })
   days: ItineraryDay[];
 }
-
 export const ItinerarySchema = SchemaFactory.createForClass(Itinerary);
