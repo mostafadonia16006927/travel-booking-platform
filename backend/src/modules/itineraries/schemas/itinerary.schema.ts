@@ -4,6 +4,23 @@ import { HydratedDocument, Types } from 'mongoose';
 export type ItineraryDocument = HydratedDocument<Itinerary>;
 
 @Schema({ _id: true })
+export class ItineraryActivityImage {
+  @Prop({ required: true })
+  filename: string;
+
+  @Prop({ required: true })
+  url: string;
+
+  @Prop({ required: true })
+  mimetype: string;
+
+  @Prop({ required: true, min: 1 })
+  size: number;
+}
+export const ItineraryActivityImageSchema =
+  SchemaFactory.createForClass(ItineraryActivityImage);
+
+@Schema({ _id: true })
 export class ItineraryActivity {
   @Prop({ required: true, trim: true, maxlength: 100 })
   name: string;
@@ -19,6 +36,9 @@ export class ItineraryActivity {
 
   @Prop({ type: String, uppercase: true, maxlength: 3, default: null })
   currency: string | null;
+
+  @Prop({ type: [ItineraryActivityImageSchema], default: [] })
+  images: ItineraryActivityImage[];
 }
 export const ItineraryActivitySchema =
   SchemaFactory.createForClass(ItineraryActivity);

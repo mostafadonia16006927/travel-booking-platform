@@ -9,6 +9,7 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
+import { UploadsService } from '../uploads/uploads.service';
 import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
 import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 
@@ -17,6 +18,7 @@ export class ItinerariesService {
   constructor(
     @InjectModel(Itinerary.name)
     private readonly itineraryModel: Model<ItineraryDocument>,
+    private readonly uploadsService: UploadsService,
   ) {}
 
   private validateUserId(userId: string): Types.ObjectId {
@@ -307,5 +309,87 @@ export class ItinerariesService {
 
     return itinerary.save();
   }
+  async addActivityImage(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    activityId: string,
+    file: any,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(activityId)) {
+      throw new BadRequestException('Invalid day or activity ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const activity = (day.activities as any).id(activityId);
+
+    if (!activity) throw new NotFoundException('Activity not found.');
+
+    if (activity.images.length >= 5) {
+      throw new BadRequestException(
+        'An activity cannot have more than 5 images.',
+      );
+    }
+
+    const uploaded = await this.uploadsService.saveImage(file);
+
+    activity.images.push({
+      filename: uploaded.filename,
+      url: uploaded.url,
+      mimetype: uploaded.mimetype,
+      size: uploaded.size,
+    });
+
+    try {
+      await itinerary.save();
+    } catch (error) {
+      await this.uploadsService.deleteImage(uploaded.filename);
+      throw error;
+    }
+
+    return activity.images[activity.images.length - 1];
+  }
+
+  async removeActivityImage(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    activityId: string,
+    imageId: string,
+  ) {
+    if (
+      !isValidObjectId(dayId) ||
+      !isValidObjectId(activityId) ||
+      !isValidObjectId(imageId)
+    ) {
+      throw new BadRequestException('Invalid day, activity, or image ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const activity = (day.activities as any).id(activityId);
+
+    if (!activity) throw new NotFoundException('Activity not found.');
+
+    const image = (activity.images as any).id(imageId);
+
+    if (!image) throw new NotFoundException('Activity image not found.');
+
+    const filename = image.filename;
+    (activity.images as any).pull(imageId);
+
+    await itinerary.save();
+    await this.uploadsService.deleteImage(filename);
+
+    return { message: 'Activity image removed successfully.' };
+  }
 }
+
 

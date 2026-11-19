@@ -4,7 +4,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 
 export interface UploadedImage {
@@ -87,4 +87,20 @@ export class UploadsService {
       mimetype: detectedType,
     };
   }
+  async deleteImage(filename: string): Promise<void> {
+    if (!/^[0-9a-f-]{36}\.(jpg|png)$/i.test(filename)) {
+      throw new BadRequestException('Invalid image filename.');
+    }
+
+    const filePath = join(process.cwd(), 'uploads', filename);
+
+    try {
+      await unlink(filePath);
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') {
+        throw new InternalServerErrorException('Could not delete the image.');
+      }
+    }
+  }
 }
+

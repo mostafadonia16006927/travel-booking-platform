@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -6,9 +7,13 @@ import {
   Param,
   Patch,
   Post,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
@@ -112,11 +117,7 @@ export class ItinerariesController {
     @Body() dto: UpdateItineraryActivityDto,
   ) {
     return this.itinerariesService.updateActivity(
-      userId,
-      id,
-      dayId,
-      activityId,
-      dto,
+      userId, id, dayId, activityId, dto,
     );
   }
 
@@ -128,10 +129,49 @@ export class ItinerariesController {
     @Param('activityId') activityId: string,
   ) {
     return this.itinerariesService.deleteActivity(
-      userId,
-      id,
-      dayId,
-      activityId,
+      userId, id, dayId, activityId,
+    );
+  }
+
+  @Post(':id/days/:dayId/activities/:activityId/images')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+      fileFilter: (_request, file, callback) => {
+        if (!['image/jpeg', 'image/png'].includes(file.mimetype)) {
+          return callback(
+            new BadRequestException('Only JPG and PNG images are allowed.'),
+            false,
+          );
+        }
+        callback(null, true);
+      },
+    }),
+  )
+  addActivityImage(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('activityId') activityId: string,
+    @UploadedFile() file: any,
+  ) {
+    return this.itinerariesService.addActivityImage(
+      userId, id, dayId, activityId, file,
+    );
+  }
+
+  @Delete(':id/days/:dayId/activities/:activityId/images/:imageId')
+  removeActivityImage(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('activityId') activityId: string,
+    @Param('imageId') imageId: string,
+  ) {
+    return this.itinerariesService.removeActivityImage(
+      userId, id, dayId, activityId, imageId,
     );
   }
 }
