@@ -25,6 +25,8 @@ import { CreateItineraryActivityDto } from './dto/create-itinerary-activity.dto'
 import { UpdateItineraryActivityDto } from './dto/update-itinerary-activity.dto';
 import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
 import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
+import { CreateItineraryTransportDto } from './dto/create-itinerary-transport.dto';
+import { UpdateItineraryTransportDto } from './dto/update-itinerary-transport.dto';
 import { ItinerariesService } from './itineraries.service';
 
 @ApiTags('Itineraries')
@@ -212,6 +214,40 @@ export class ItinerariesController {
     );
   }
 
+  @Post(':id/days/:dayId/transports')
+  addTransport(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Body() dto: CreateItineraryTransportDto,
+  ) {
+    return this.itinerariesService.addTransport(userId, id, dayId, dto);
+  }
+
+  @Patch(':id/days/:dayId/transports/:transportId')
+  updateTransport(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('transportId') transportId: string,
+    @Body() dto: UpdateItineraryTransportDto,
+  ) {
+    return this.itinerariesService.updateTransport(
+      userId, id, dayId, transportId, dto,
+    );
+  }
+
+  @Delete(':id/days/:dayId/transports/:transportId')
+  deleteTransport(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('transportId') transportId: string,
+  ) {
+    return this.itinerariesService.deleteTransport(
+      userId, id, dayId, transportId,
+    );
+  }
   @Get(':id/budget-summary')
   getBudgetSummary(
     @CurrentUser('sub') userId: string,

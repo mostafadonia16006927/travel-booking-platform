@@ -12,6 +12,8 @@ import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { UploadsService } from '../uploads/uploads.service';
 import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
 import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
+import { CreateItineraryTransportDto } from './dto/create-itinerary-transport.dto';
+import { UpdateItineraryTransportDto } from './dto/update-itinerary-transport.dto';
 import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
 import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 
@@ -484,6 +486,128 @@ export class ItinerariesService {
     return { message: 'Budget entry deleted successfully.' };
   }
 
+  async addTransport(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    dto: CreateItineraryTransportDto,
+  ) {
+    if (!isValidObjectId(dayId)) {
+      throw new BadRequestException('Invalid day ID.');
+    }
+
+    const currency = dto.currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      throw new BadRequestException('Currency must be a 3-letter code.');
+    }
+
+    const fromCity = dto.fromCity.trim();
+    const toCity = dto.toCity.trim();
+
+    if (!fromCity || !toCity) {
+      throw new BadRequestException('Origin and destination cities are required.');
+    }
+
+    if (fromCity.toLowerCase() === toCity.toLowerCase()) {
+      throw new BadRequestException('Origin and destination cities must differ.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    day.transports.push({
+      mode: dto.mode,
+      fromCity,
+      toCity,
+      amount: dto.amount,
+      currency,
+    });
+
+    await itinerary.save();
+    return day.transports[day.transports.length - 1];
+  }
+
+  async updateTransport(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    transportId: string,
+    dto: UpdateItineraryTransportDto,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(transportId)) {
+      throw new BadRequestException('Invalid day or transport ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const transport = (day.transports as any).id(transportId);
+
+    if (!transport) {
+      throw new NotFoundException('Transport entry not found.');
+    }
+
+    if (dto.mode !== undefined) transport.mode = dto.mode;
+    if (dto.amount !== undefined) transport.amount = dto.amount;
+
+    if (dto.fromCity !== undefined) {
+      transport.fromCity = dto.fromCity.trim();
+    }
+
+    if (dto.toCity !== undefined) {
+      transport.toCity = dto.toCity.trim();
+    }
+
+    if (dto.currency !== undefined) {
+      const currency = dto.currency.trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(currency)) {
+        throw new BadRequestException('Currency must be a 3-letter code.');
+      }
+      transport.currency = currency;
+    }
+
+    if (
+      !transport.fromCity ||
+      !transport.toCity ||
+      transport.fromCity.toLowerCase() === transport.toCity.toLowerCase()
+    ) {
+      throw new BadRequestException('A valid, different origin and destination are required.');
+    }
+
+    await itinerary.save();
+    return transport;
+  }
+
+  async deleteTransport(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    transportId: string,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(transportId)) {
+      throw new BadRequestException('Invalid day or transport ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const transport = (day.transports as any).id(transportId);
+
+    if (!transport) {
+      throw new NotFoundException('Transport entry not found.');
+    }
+
+    (day.transports as any).pull(transportId);
+    await itinerary.save();
+
+    return { message: 'Transport entry deleted successfully.' };
+  }
   async getBudgetSummary(userId: string, itineraryId: string) {
     const itinerary = await this.findOne(userId, itineraryId);
 
@@ -517,6 +641,20 @@ export class ItinerariesService {
         );
       }
 
+      for (const transport of day.transports || []) {
+        addAmount(
+          dayTotals,
+          transport.currency,
+          'intercity_transport',
+          transport.amount,
+        );
+        addAmount(
+          totalsByCurrency,
+          transport.currency,
+          'intercity_transport',
+          transport.amount,
+        );
+      }
       for (const activity of day.activities || []) {
         if (activity.cost !== null && activity.cost !== undefined) {
           const currency = activity.currency || 'UNSPECIFIED';
@@ -537,7 +675,7 @@ export class ItinerariesService {
       itineraryId: itinerary._id,
       totalsByCurrency,
       days,
-      note: 'Amounts are grouped by currency. Activity costs are included under activities. Intercity transport costs will be included with ITN-16.',
+      note: 'Amounts are grouped by currency. Activity costs are included under activities, and intercity transport costs are included under intercity_transport.',
     };
   }
 }

@@ -73,6 +73,43 @@ export class ItineraryBudgetEntry {
 export const ItineraryBudgetEntrySchema =
   SchemaFactory.createForClass(ItineraryBudgetEntry);
 
+export const TRANSPORT_MODES = [
+  'flight',
+  'train',
+  'bus',
+  'car',
+  'ferry',
+  'other',
+] as const;
+
+export type TransportMode = (typeof TRANSPORT_MODES)[number];
+
+@Schema({ _id: true })
+export class ItineraryTransportEntry {
+  @Prop({ required: true, type: String, enum: TRANSPORT_MODES })
+  mode: TransportMode;
+
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  fromCity: string;
+
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  toCity: string;
+
+  @Prop({ required: true, type: Number, min: 0 })
+  amount: number;
+
+  @Prop({
+    required: true,
+    type: String,
+    uppercase: true,
+    minlength: 3,
+    maxlength: 3,
+  })
+  currency: string;
+}
+
+export const ItineraryTransportEntrySchema =
+  SchemaFactory.createForClass(ItineraryTransportEntry);
 @Schema({ _id: true })
 export class ItineraryDay {
   @Prop({ required: true, min: 1, max: 60 })
@@ -92,6 +129,8 @@ export class ItineraryDay {
 
   @Prop({ type: [ItineraryBudgetEntrySchema], default: [] })
   budgets: ItineraryBudgetEntry[];
+  @Prop({ type: [ItineraryTransportEntrySchema], default: [] })
+  transports: ItineraryTransportEntry[];
 }
 export const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);
 
