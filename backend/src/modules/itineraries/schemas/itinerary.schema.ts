@@ -3,6 +3,15 @@ import { HydratedDocument, Types } from 'mongoose';
 
 export type ItineraryDocument = HydratedDocument<Itinerary>;
 
+export const BUDGET_CATEGORIES = [
+  'food',
+  'accommodation',
+  'in_city_transport',
+  'activities',
+] as const;
+
+export type BudgetCategory = (typeof BUDGET_CATEGORIES)[number];
+
 @Schema({ _id: true })
 export class ItineraryActivityImage {
   @Prop({ required: true })
@@ -44,6 +53,27 @@ export const ItineraryActivitySchema =
   SchemaFactory.createForClass(ItineraryActivity);
 
 @Schema({ _id: true })
+export class ItineraryBudgetEntry {
+  @Prop({ required: true, trim: true, maxlength: 100 })
+  name: string;
+
+  @Prop({
+    required: true,
+    type: String,
+    enum: BUDGET_CATEGORIES,
+  })
+  category: BudgetCategory;
+
+  @Prop({ required: true, type: Number, min: 0 })
+  amount: number;
+
+  @Prop({ required: true, type: String, uppercase: true, minlength: 3, maxlength: 3 })
+  currency: string;
+}
+export const ItineraryBudgetEntrySchema =
+  SchemaFactory.createForClass(ItineraryBudgetEntry);
+
+@Schema({ _id: true })
 export class ItineraryDay {
   @Prop({ required: true, min: 1, max: 60 })
   dayNumber: number;
@@ -59,6 +89,9 @@ export class ItineraryDay {
 
   @Prop({ type: [ItineraryActivitySchema], default: [] })
   activities: ItineraryActivity[];
+
+  @Prop({ type: [ItineraryBudgetEntrySchema], default: [] })
+  budgets: ItineraryBudgetEntry[];
 }
 export const ItineraryDaySchema = SchemaFactory.createForClass(ItineraryDay);
 

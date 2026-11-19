@@ -23,6 +23,8 @@ import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 import { ReorderItineraryDaysDto } from './dto/reorder-itinerary-days.dto';
 import { CreateItineraryActivityDto } from './dto/create-itinerary-activity.dto';
 import { UpdateItineraryActivityDto } from './dto/update-itinerary-activity.dto';
+import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
+import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
 import { ItinerariesService } from './itineraries.service';
 
 @ApiTags('Itineraries')
@@ -173,5 +175,48 @@ export class ItinerariesController {
     return this.itinerariesService.removeActivityImage(
       userId, id, dayId, activityId, imageId,
     );
+  }
+
+  @Post(':id/days/:dayId/budgets')
+  addBudget(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Body() dto: CreateItineraryBudgetDto,
+  ) {
+    return this.itinerariesService.addBudget(userId, id, dayId, dto);
+  }
+
+  @Patch(':id/days/:dayId/budgets/:budgetId')
+  updateBudget(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('budgetId') budgetId: string,
+    @Body() dto: UpdateItineraryBudgetDto,
+  ) {
+    return this.itinerariesService.updateBudget(
+      userId, id, dayId, budgetId, dto,
+    );
+  }
+
+  @Delete(':id/days/:dayId/budgets/:budgetId')
+  deleteBudget(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Param('budgetId') budgetId: string,
+  ) {
+    return this.itinerariesService.deleteBudget(
+      userId, id, dayId, budgetId,
+    );
+  }
+
+  @Get(':id/budget-summary')
+  getBudgetSummary(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.itinerariesService.getBudgetSummary(userId, id);
   }
 }

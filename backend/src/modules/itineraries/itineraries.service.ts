@@ -10,6 +10,8 @@ import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { UploadsService } from '../uploads/uploads.service';
+import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
+import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
 import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
 import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 
@@ -390,6 +392,152 @@ export class ItinerariesService {
 
     return { message: 'Activity image removed successfully.' };
   }
+  async addBudget(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    dto: CreateItineraryBudgetDto,
+  ) {
+    if (!isValidObjectId(dayId)) {
+      throw new BadRequestException('Invalid day ID.');
+    }
+
+    const currency = dto.currency.trim().toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency)) {
+      throw new BadRequestException('Currency must be a 3-letter code.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    day.budgets.push({
+      name: dto.name.trim(),
+      category: dto.category,
+      amount: dto.amount,
+      currency,
+    });
+
+    await itinerary.save();
+    return day.budgets[day.budgets.length - 1];
+  }
+
+  async updateBudget(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    budgetId: string,
+    dto: UpdateItineraryBudgetDto,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(budgetId)) {
+      throw new BadRequestException('Invalid day or budget ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const budget = (day.budgets as any).id(budgetId);
+
+    if (!budget) throw new NotFoundException('Budget entry not found.');
+
+    if (dto.name !== undefined) budget.name = dto.name.trim();
+    if (dto.category !== undefined) budget.category = dto.category;
+    if (dto.amount !== undefined) budget.amount = dto.amount;
+
+    if (dto.currency !== undefined) {
+      const currency = dto.currency.trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(currency)) {
+        throw new BadRequestException('Currency must be a 3-letter code.');
+      }
+      budget.currency = currency;
+    }
+
+    await itinerary.save();
+    return budget;
+  }
+
+  async deleteBudget(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    budgetId: string,
+  ) {
+    if (!isValidObjectId(dayId) || !isValidObjectId(budgetId)) {
+      throw new BadRequestException('Invalid day or budget ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) throw new NotFoundException('Itinerary day not found.');
+
+    const budget = (day.budgets as any).id(budgetId);
+
+    if (!budget) throw new NotFoundException('Budget entry not found.');
+
+    (day.budgets as any).pull(budgetId);
+    await itinerary.save();
+
+    return { message: 'Budget entry deleted successfully.' };
+  }
+
+  async getBudgetSummary(userId: string, itineraryId: string) {
+    const itinerary = await this.findOne(userId, itineraryId);
+
+    const addAmount = (
+      target: Record<string, Record<string, number>>,
+      currency: string,
+      category: string,
+      amount: number,
+    ) => {
+      if (!target[currency]) target[currency] = {};
+      target[currency][category] =
+        (target[currency][category] || 0) + amount;
+    };
+
+    const totalsByCurrency: Record<string, Record<string, number>> = {};
+    const days = itinerary.days.map((day: any) => {
+      const dayTotals: Record<string, Record<string, number>> = {};
+
+      for (const budget of day.budgets || []) {
+        addAmount(
+          dayTotals,
+          budget.currency,
+          budget.category,
+          budget.amount,
+        );
+        addAmount(
+          totalsByCurrency,
+          budget.currency,
+          budget.category,
+          budget.amount,
+        );
+      }
+
+      for (const activity of day.activities || []) {
+        if (activity.cost !== null && activity.cost !== undefined) {
+          const currency = activity.currency || 'UNSPECIFIED';
+          addAmount(dayTotals, currency, 'activities', activity.cost);
+          addAmount(totalsByCurrency, currency, 'activities', activity.cost);
+        }
+      }
+
+      return {
+        dayId: day._id,
+        dayNumber: day.dayNumber,
+        date: day.date,
+        totalsByCurrency: dayTotals,
+      };
+    });
+
+    return {
+      itineraryId: itinerary._id,
+      totalsByCurrency,
+      days,
+      note: 'Amounts are grouped by currency. Activity costs are included under activities. Intercity transport costs will be included with ITN-16.',
+    };
+  }
 }
-
-
