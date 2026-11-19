@@ -8,6 +8,9 @@ export enum BlogPostStatus {
 
 @Schema({ timestamps: true, collection: 'blog_posts' })
 export class BlogPost {
+  declare createdAt: Date;
+  declare updatedAt: Date;
+
   @Prop({ type: MongooseSchema.Types.ObjectId, required: true, ref: 'User' })
   authorId: Types.ObjectId;
 
@@ -22,6 +25,12 @@ export class BlogPost {
 
   @Prop({ type: [String], default: [] })
   tags: string[];
+
+  @Prop({ default: false })
+  hidden: boolean;
+
+  @Prop({ default: 0, select: false })
+  interactionVersion: number;
 }
 
 export const BlogPostSchema = SchemaFactory.createForClass(BlogPost);
