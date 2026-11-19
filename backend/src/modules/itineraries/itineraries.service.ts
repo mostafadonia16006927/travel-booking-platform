@@ -118,6 +118,16 @@ export class ItinerariesService {
     return itinerary.save();
   }
 
+  async updateVisibility(userId: string, itineraryId: string, visibility: 'private' | 'public') {
+    if (!['private', 'public'].includes(visibility)) {
+      throw new BadRequestException('Visibility must be private or public.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    itinerary.visibility = visibility;
+    return itinerary.save();
+  }
+
   async remove(userId: string, itineraryId: string) {
     const itinerary = await this.findOne(userId, itineraryId);
     await itinerary.deleteOne();
@@ -820,4 +830,3 @@ export class ItinerariesService {
     };
   }
 }
-

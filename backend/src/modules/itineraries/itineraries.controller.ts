@@ -60,6 +60,15 @@ export class ItinerariesController {
     return this.itinerariesService.update(userId, id, dto);
   }
 
+  @Patch(':id/visibility')
+  updateVisibility(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Body('visibility') visibility: 'private' | 'public',
+  ) {
+    return this.itinerariesService.updateVisibility(userId, id, visibility);
+  }
+
   @Delete(':id')
   remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.itinerariesService.remove(userId, id);
