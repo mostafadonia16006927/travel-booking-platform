@@ -35,3 +35,12 @@ export class PublicPostsQueryDto extends BlogPageDto {
   @MaxLength(200)
   q?: string;
 }
+
+export class AuthorPageDto extends BlogPageDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(Math.floor(Number.MAX_SAFE_INTEGER / BLOG_PAGE_SIZE))
+  itineraryPage: number = 1;
+}
