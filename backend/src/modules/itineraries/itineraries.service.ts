@@ -9,6 +9,8 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
+import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
+import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -30,6 +32,20 @@ export class ItinerariesService {
     }
   }
 
+  private calculateDayDate(startDate: Date, dayIndex: number): Date {
+    const date = new Date(startDate);
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCDate(date.getUTCDate() + dayIndex);
+    return date;
+  }
+
+  private recalculateDayDates(itinerary: ItineraryDocument): void {
+    itinerary.days.forEach((day, index) => {
+      day.dayNumber = index + 1;
+      day.date = this.calculateDayDate(itinerary.startDate, index);
+    });
+  }
+
   async create(userId: string, dto: CreateItineraryDto) {
     const ownerId = this.validateUserId(userId);
 
@@ -39,6 +55,7 @@ export class ItinerariesService {
       countries: dto.countries,
       startDate: new Date(dto.startDate),
       visibility: 'private',
+      days: [],
     });
   }
 
@@ -77,8 +94,10 @@ export class ItinerariesService {
 
     if (dto.title !== undefined) itinerary.title = dto.title;
     if (dto.countries !== undefined) itinerary.countries = dto.countries;
+
     if (dto.startDate !== undefined) {
       itinerary.startDate = new Date(dto.startDate);
+      this.recalculateDayDates(itinerary);
     }
 
     return itinerary.save();
@@ -90,6 +109,110 @@ export class ItinerariesService {
 
     return { message: 'Itinerary deleted successfully.' };
   }
+
+  async addDay(
+    userId: string,
+    itineraryId: string,
+    dto: CreateItineraryDayDto,
+  ) {
+    const itinerary = await this.findOne(userId, itineraryId);
+
+    if (itinerary.days.length >= 60) {
+      throw new BadRequestException('An itinerary cannot exceed 60 days.');
+    }
+
+    const dayIndex = itinerary.days.length;
+
+    itinerary.days.push({
+      dayNumber: dayIndex + 1,
+      date: this.calculateDayDate(itinerary.startDate, dayIndex),
+      city: dto.city?.trim() || null,
+      notes: dto.notes?.trim() || '',
+    } as any);
+
+    return itinerary.save();
+  }
+
+  async updateDay(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    dto: UpdateItineraryDayDto,
+  ) {
+    if (!isValidObjectId(dayId)) {
+      throw new BadRequestException('Invalid day ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = (itinerary.days as any).id(dayId);
+
+    if (!day) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    if (dto.city !== undefined) {
+      day.city = dto.city.trim() || null;
+    }
+
+    if (dto.notes !== undefined) {
+      day.notes = dto.notes.trim();
+    }
+
+    return itinerary.save();
+  }
+  async deleteDay(userId: string, itineraryId: string, dayId: string) {
+    if (!isValidObjectId(dayId)) {
+      throw new BadRequestException('Invalid day ID.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    const day = itinerary.days.id(dayId);
+
+    if (!day) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    itinerary.days.pull(day);
+    this.recalculateDayDates(itinerary);
+
+    return itinerary.save();
+  }
+
+  async reorderDays(
+    userId: string,
+    itineraryId: string,
+    dayIds: string[],
+  ) {
+    const itinerary = await this.findOne(userId, itineraryId);
+
+    if (
+      dayIds.length !== itinerary.days.length ||
+      new Set(dayIds).size !== dayIds.length
+    ) {
+      throw new BadRequestException(
+        'Provide every existing day ID exactly once.',
+      );
+    }
+
+    const reorderedDays = dayIds.map((dayId) => {
+      if (!isValidObjectId(dayId)) {
+        throw new BadRequestException('Invalid day ID.');
+      }
+
+      const day = itinerary.days.id(dayId);
+
+      if (!day) {
+        throw new BadRequestException(
+          'One or more day IDs do not belong to this itinerary.',
+        );
+      }
+
+      return day;
+    });
+
+    itinerary.days = reorderedDays as any;
+    this.recalculateDayDates(itinerary);
+
+    return itinerary.save();
+  }
 }
-
-

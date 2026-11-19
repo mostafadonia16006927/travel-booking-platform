@@ -13,6 +13,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
+import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
+import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
+import { ReorderItineraryDaysDto } from './dto/reorder-itinerary-days.dto';
 import { ItinerariesService } from './itineraries.service';
 
 @ApiTags('Itineraries')
@@ -23,10 +26,7 @@ export class ItinerariesController {
   constructor(private readonly itinerariesService: ItinerariesService) {}
 
   @Post()
-  create(
-    @CurrentUser('sub') userId: string,
-    @Body() dto: CreateItineraryDto,
-  ) {
+  create(@CurrentUser('sub') userId: string, @Body() dto: CreateItineraryDto) {
     return this.itinerariesService.create(userId, dto);
   }
 
@@ -36,10 +36,7 @@ export class ItinerariesController {
   }
 
   @Get(':id')
-  findOne(
-    @CurrentUser('sub') userId: string,
-    @Param('id') id: string,
-  ) {
+  findOne(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.itinerariesService.findOne(userId, id);
   }
 
@@ -53,10 +50,44 @@ export class ItinerariesController {
   }
 
   @Delete(':id')
-  remove(
+  remove(@CurrentUser('sub') userId: string, @Param('id') id: string) {
+    return this.itinerariesService.remove(userId, id);
+  }
+
+  @Post(':id/days')
+  addDay(
     @CurrentUser('sub') userId: string,
     @Param('id') id: string,
+    @Body() dto: CreateItineraryDayDto,
   ) {
-    return this.itinerariesService.remove(userId, id);
+    return this.itinerariesService.addDay(userId, id, dto);
+  }
+
+  @Patch(':id/days/reorder')
+  reorderDays(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Body() dto: ReorderItineraryDaysDto,
+  ) {
+    return this.itinerariesService.reorderDays(userId, id, dto.dayIds);
+  }
+
+  @Patch(':id/days/:dayId')
+  updateDay(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Body() dto: UpdateItineraryDayDto,
+  ) {
+    return this.itinerariesService.updateDay(userId, id, dayId, dto);
+  }
+
+  @Delete(':id/days/:dayId')
+  deleteDay(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+  ) {
+    return this.itinerariesService.deleteDay(userId, id, dayId);
   }
 }
