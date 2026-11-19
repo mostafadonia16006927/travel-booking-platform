@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,12 +11,17 @@ import { Itinerary, ItineraryDocument } from './schemas/itinerary.schema';
 import { CreateItineraryDto } from './dto/create-itinerary.dto';
 import { UpdateItineraryDto } from './dto/update-itinerary.dto';
 import { UploadsService } from '../uploads/uploads.service';
+import { EXCHANGE_RATES_SERVICE } from '../exchange-rates/exchange-rates.contract';
+import type { ExchangeRatesServiceContract } from '../exchange-rates/exchange-rates.contract';
+import { UsersService } from '../users/users.service';
 import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
 import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
 import { CreateItineraryTransportDto } from './dto/create-itinerary-transport.dto';
 import { UpdateItineraryTransportDto } from './dto/update-itinerary-transport.dto';
 import { CreateItineraryDayDto } from './dto/create-itinerary-day.dto';
 import { UpdateItineraryDayDto } from './dto/update-itinerary-day.dto';
+import { CreateItineraryActivityDto } from './dto/create-itinerary-activity.dto';
+import { UpdateItineraryActivityDto } from './dto/update-itinerary-activity.dto';
 
 @Injectable()
 export class ItinerariesService {
@@ -23,6 +29,9 @@ export class ItinerariesService {
     @InjectModel(Itinerary.name)
     private readonly itineraryModel: Model<ItineraryDocument>,
     private readonly uploadsService: UploadsService,
+    @Inject(EXCHANGE_RATES_SERVICE)
+    private readonly exchangeRates: ExchangeRatesServiceContract,
+    private readonly usersService: UsersService,
   ) {}
 
   private validateUserId(userId: string): Types.ObjectId {
@@ -172,13 +181,13 @@ export class ItinerariesService {
     }
 
     const itinerary = await this.findOne(userId, itineraryId);
-    const day = itinerary.days.id(dayId);
+    const day = itinerary.days.find((item: any) => item._id?.toString() === dayId);
 
     if (!day) {
       throw new NotFoundException('Itinerary day not found.');
     }
 
-    itinerary.days.pull(day);
+    itinerary.days = itinerary.days.filter((item: any) => item._id?.toString() !== dayId);
     this.recalculateDayDates(itinerary);
 
     return itinerary.save();
@@ -205,7 +214,7 @@ export class ItinerariesService {
         throw new BadRequestException('Invalid day ID.');
       }
 
-      const day = itinerary.days.id(dayId);
+      const day = itinerary.days.find((item: any) => item._id?.toString() === dayId);
 
       if (!day) {
         throw new BadRequestException(
@@ -608,8 +617,31 @@ export class ItinerariesService {
 
     return { message: 'Transport entry deleted successfully.' };
   }
-  async getBudgetSummary(userId: string, itineraryId: string) {
+  async getBudgetSummary(
+    userId: string,
+    itineraryId: string,
+    preferredCurrency?: string,
+  ) {
     const itinerary = await this.findOne(userId, itineraryId);
+    const user = await this.usersService.findById(userId);
+    const targetCurrency = (user.preferredCurrency ?? 'EGP').trim().toUpperCase();
+
+    const supportedCurrencies = this.exchangeRates.getSupportedCurrencies();
+
+    if (!supportedCurrencies.includes(targetCurrency)) {
+      throw new BadRequestException(
+        `Unsupported preferred currency: ${targetCurrency}. Supported: ${supportedCurrencies.join(', ')}`,
+      );
+    }
+
+    type BudgetAmount = {
+      currency: string;
+      category: string;
+      amount: number;
+    };
+
+    const totalsByCurrency: Record<string, Record<string, number>> = {};
+    const allAmounts: BudgetAmount[] = [];
 
     const addAmount = (
       target: Record<string, Record<string, number>>,
@@ -622,60 +654,170 @@ export class ItinerariesService {
         (target[currency][category] || 0) + amount;
     };
 
-    const totalsByCurrency: Record<string, Record<string, number>> = {};
-    const days = itinerary.days.map((day: any) => {
-      const dayTotals: Record<string, Record<string, number>> = {};
+    const dayResults = itinerary.days.map((day: any) => {
+      const dayAmounts: BudgetAmount[] = [];
 
       for (const budget of day.budgets || []) {
-        addAmount(
-          dayTotals,
-          budget.currency,
-          budget.category,
-          budget.amount,
-        );
-        addAmount(
-          totalsByCurrency,
-          budget.currency,
-          budget.category,
-          budget.amount,
-        );
+        dayAmounts.push({
+          currency: String(budget.currency || '').toUpperCase(),
+          category: budget.category,
+          amount: Number(budget.amount),
+        });
       }
 
       for (const transport of day.transports || []) {
-        addAmount(
-          dayTotals,
-          transport.currency,
-          'intercity_transport',
-          transport.amount,
-        );
-        addAmount(
-          totalsByCurrency,
-          transport.currency,
-          'intercity_transport',
-          transport.amount,
-        );
+        dayAmounts.push({
+          currency: String(transport.currency || '').toUpperCase(),
+          category: 'intercity_transport',
+          amount: Number(transport.amount),
+        });
       }
+
       for (const activity of day.activities || []) {
         if (activity.cost !== null && activity.cost !== undefined) {
-          const currency = activity.currency || 'UNSPECIFIED';
-          addAmount(dayTotals, currency, 'activities', activity.cost);
-          addAmount(totalsByCurrency, currency, 'activities', activity.cost);
+          dayAmounts.push({
+            currency: String(activity.currency || '').toUpperCase(),
+            category: 'activities',
+            amount: Number(activity.cost),
+          });
         }
+      }
+
+      for (const entry of dayAmounts) {
+        if (!entry.currency) {
+          throw new BadRequestException(
+            'An activity with a cost has no currency. Add its currency before converting the itinerary budget.',
+          );
+        }
+
+        if (!Number.isFinite(entry.amount) || entry.amount < 0) {
+          throw new BadRequestException(
+            'An itinerary budget entry contains an invalid amount.',
+          );
+        }
+
+        if (!supportedCurrencies.includes(entry.currency)) {
+          throw new BadRequestException(
+            `Unsupported budget currency: ${entry.currency}. Supported: ${supportedCurrencies.join(', ')}`,
+          );
+        }
+
+        addAmount(
+          totalsByCurrency,
+          entry.currency,
+          entry.category,
+          entry.amount,
+        );
+        allAmounts.push(entry);
       }
 
       return {
         dayId: day._id,
         dayNumber: day.dayNumber,
         date: day.date,
-        totalsByCurrency: dayTotals,
+        amounts: dayAmounts,
+      };
+    });
+
+    // Fetch one conversion factor per distinct source currency.
+    const currencies = [
+      ...new Set([
+        targetCurrency,
+        ...allAmounts.map((entry) => entry.currency),
+      ]),
+    ];
+
+    const conversionRates: Record<string, number> = {};
+    let rateDate: string | null = null;
+
+    for (const currency of currencies) {
+      const result = await this.exchangeRates.convert(
+        1,
+        currency,
+        targetCurrency,
+      );
+
+      if (rateDate !== null && rateDate !== result.rateDate) {
+        throw new BadRequestException(
+          'Exchange rates changed during conversion. Please retry the budget summary.',
+        );
+      }
+
+      rateDate = result.rateDate;
+      conversionRates[currency] = result.rate;
+    }
+
+    const convertedTotals: Record<string, number> = {};
+
+    const addConverted = (
+      target: Record<string, number>,
+      category: string,
+      amount: number,
+      currency: string,
+    ) => {
+      target[category] =
+        (target[category] || 0) +
+        amount * conversionRates[currency];
+    };
+
+    const roundTotals = (totals: Record<string, number>) =>
+      Object.fromEntries(
+        Object.entries(totals).map(([category, amount]) => [
+          category,
+          Math.round(amount * 100) / 100,
+        ]),
+      );
+
+    for (const entry of allAmounts) {
+      addConverted(
+        convertedTotals,
+        entry.category,
+        entry.amount,
+        entry.currency,
+      );
+    }
+
+    const days = dayResults.map((day) => {
+      const dayConverted: Record<string, number> = {};
+
+      for (const entry of day.amounts) {
+        addConverted(
+          dayConverted,
+          entry.category,
+          entry.amount,
+          entry.currency,
+        );
+      }
+
+      const dayOriginal: Record<string, Record<string, number>> = {};
+
+      for (const entry of day.amounts) {
+        addAmount(
+          dayOriginal,
+          entry.currency,
+          entry.category,
+          entry.amount,
+        );
+      }
+
+      return {
+        dayId: day.dayId,
+        dayNumber: day.dayNumber,
+        date: day.date,
+        totalsByCurrency: dayOriginal,
+        convertedTotals: roundTotals(dayConverted),
       };
     });
 
     return {
       itineraryId: itinerary._id,
+      preferredCurrency: targetCurrency,
+      rateDate,
       totalsByCurrency,
+      convertedTotals: roundTotals(convertedTotals),
       days,
-      note: 'Amounts are grouped by currency. Activity costs are included under activities, and intercity transport costs are included under intercity_transport.',
+      note: 'Original amounts are preserved in totalsByCurrency. Converted totals include budgets, activity costs, and intercity transport.',
     };
   }
 }
+
