@@ -2,6 +2,9 @@ import {
   BadRequestException,
   Body,
   Controller,
+  DefaultValuePipe,
+  ParseIntPipe,
+  Query,
   Delete,
   Get,
   Param,
@@ -271,4 +274,39 @@ export class ItinerariesController {
   ) {
     return this.itinerariesService.getBudgetSummary(userId, id);
   }
+  @Get(':id/days/:dayId/hotels')
+  searchHotelsForDayGroup(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Param('dayId') dayId: string,
+    @Query('guests', new DefaultValuePipe(1), ParseIntPipe) guests: number,
+    @Query('rooms', new DefaultValuePipe(1), ParseIntPipe) rooms: number,
+  ) {
+    return this.itinerariesService.searchHotelsForDayGroup(
+      userId,
+      id,
+      dayId,
+      guests,
+      rooms,
+    );
+  }
+
+  @Post(':id/flights/search')
+  searchFlightsForItinerary(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+    @Body() body: {
+      origin: string;
+      tripType?: 'one_way' | 'round_trip';
+      departureDate?: string;
+      returnDate?: string;
+      adults?: number;
+      children?: number;
+      infants?: number;
+      cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
+    },
+  ) {
+    return this.itinerariesService.searchFlightsForItinerary(userId, id, body);
+  }
+
 }

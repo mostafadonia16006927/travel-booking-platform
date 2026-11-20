@@ -14,6 +14,9 @@ import { UploadsService } from '../uploads/uploads.service';
 import { EXCHANGE_RATES_SERVICE } from '../exchange-rates/exchange-rates.contract';
 import type { ExchangeRatesServiceContract } from '../exchange-rates/exchange-rates.contract';
 import { UsersService } from '../users/users.service';
+import { HotelsService } from '../hotels/hotels.service';
+import { FlightsService } from '../flights/flights.service';
+import { SearchFlightsDto } from '../flights/dto/flight.dto';
 import { CreateItineraryBudgetDto } from './dto/create-itinerary-budget.dto';
 import { UpdateItineraryBudgetDto } from './dto/update-itinerary-budget.dto';
 import { CreateItineraryTransportDto } from './dto/create-itinerary-transport.dto';
@@ -32,6 +35,8 @@ export class ItinerariesService {
     @Inject(EXCHANGE_RATES_SERVICE)
     private readonly exchangeRates: ExchangeRatesServiceContract,
     private readonly usersService: UsersService,
+    private readonly hotelsService: HotelsService,
+  private readonly flightsService: FlightsService,
   ) {}
 
   private validateUserId(userId: string): Types.ObjectId {
@@ -898,4 +903,161 @@ export class ItinerariesService {
       note: 'Original amounts are preserved in totalsByCurrency. Converted totals include budgets, activity costs, and intercity transport.',
     };
   }
+  async searchHotelsForDayGroup(
+    userId: string,
+    itineraryId: string,
+    dayId: string,
+    guests = 1,
+    rooms = 1,
+  ) {
+    if (!Number.isInteger(guests) || guests < 1) {
+      throw new BadRequestException('Guests must be at least 1.');
+    }
+
+    if (!Number.isInteger(rooms) || rooms < 1) {
+      throw new BadRequestException('Rooms must be at least 1.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+
+    const selectedIndex = itinerary.days.findIndex(
+      (day) => String((day as unknown as { _id: Types.ObjectId })._id) === dayId,
+    );
+
+    if (selectedIndex === -1) {
+      throw new NotFoundException('Itinerary day not found.');
+    }
+
+    const city = itinerary.days[selectedIndex].city?.trim();
+
+    if (!city) {
+      throw new BadRequestException(
+        'The selected itinerary day must have a city.',
+      );
+    }
+
+    const normalizedCity = city.toLowerCase();
+    let firstIndex = selectedIndex;
+    let lastIndex = selectedIndex;
+
+    while (
+      firstIndex > 0 &&
+      itinerary.days[firstIndex - 1].city?.trim().toLowerCase() === normalizedCity
+    ) {
+      firstIndex--;
+    }
+
+    while (
+      lastIndex < itinerary.days.length - 1 &&
+      itinerary.days[lastIndex + 1].city?.trim().toLowerCase() === normalizedCity
+    ) {
+      lastIndex++;
+    }
+
+    const checkIn = new Date(itinerary.days[firstIndex].date)
+      .toISOString()
+      .slice(0, 10);
+
+    const checkOutDate = new Date(itinerary.days[lastIndex].date);
+    checkOutDate.setUTCDate(checkOutDate.getUTCDate() + 1);
+    const checkOut = checkOutDate.toISOString().slice(0, 10);
+
+    const hotels = await this.hotelsService.search({
+      city,
+      checkIn,
+      checkOut,
+      guests,
+      rooms,
+    });
+
+    return {
+      city,
+      firstDay: itinerary.days[firstIndex].dayNumber,
+      lastDay: itinerary.days[lastIndex].dayNumber,
+      checkIn,
+      checkOut,
+      guests,
+      rooms,
+      hotels,
+    };
+  }
+
+  async searchFlightsForItinerary(
+    userId: string,
+    itineraryId: string,
+    body: {
+      origin: string;
+      tripType?: 'one_way' | 'round_trip';
+      departureDate?: string;
+      returnDate?: string;
+      adults?: number;
+      children?: number;
+      infants?: number;
+      cabinClass?: 'economy' | 'premium_economy' | 'business' | 'first';
+    },
+  ) {
+    if (!body.origin?.trim()) {
+      throw new BadRequestException('Origin airport is required.');
+    }
+
+    const tripType = body.tripType ?? 'one_way';
+    if (tripType !== 'one_way' && tripType !== 'round_trip') {
+      throw new BadRequestException('Trip type must be one_way or round_trip.');
+    }
+
+    const itinerary = await this.findOne(userId, itineraryId);
+    if (!itinerary.days.length) {
+      throw new BadRequestException('The itinerary has no days.');
+    }
+
+    const firstDay = itinerary.days[0];
+    const lastDay = itinerary.days[itinerary.days.length - 1];
+    const city = firstDay.city?.trim();
+    if (!city) {
+      throw new BadRequestException('The first itinerary day must have a city.');
+    }
+
+    const departureDate = body.departureDate ??
+      new Date(firstDay.date).toISOString().slice(0, 10);
+    const returnDate = tripType === 'round_trip'
+      ? (body.returnDate ?? new Date(lastDay.date).toISOString().slice(0, 10))
+      : undefined;
+
+    const airports = await this.flightsService.searchAirports(undefined, city, 100);
+    const destinations = airports.filter(
+      (airport) => airport.code?.toUpperCase() !== body.origin.trim().toUpperCase(),
+    );
+
+    const results = await Promise.all(
+      destinations.map(async (airport) => {
+        const search = await this.flightsService.search({
+          origin: body.origin,
+          destination: airport.code,
+          departureDate,
+          ...(returnDate ? { returnDate } : {}),
+          adults: body.adults ?? 1,
+          children: body.children ?? 0,
+          infants: body.infants ?? 0,
+          ...(body.cabinClass ? { cabinClass: body.cabinClass } : {}),
+        } as SearchFlightsDto);
+
+        return { airport, ...search };
+      }),
+    );
+
+    return {
+      city,
+      tripType,
+      origin: body.origin,
+      departureDate,
+      ...(returnDate ? { returnDate } : {}),
+      passengers: {
+        adults: body.adults ?? 1,
+        children: body.children ?? 0,
+        infants: body.infants ?? 0,
+      },
+      destinations: results,
+    };
+  }
+
 }
