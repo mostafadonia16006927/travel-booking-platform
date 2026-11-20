@@ -136,7 +136,7 @@ export class FlightsService {
     const arrivalAt = dto.arrivalAt ? parseFlightInstant(dto.arrivalAt, arrivalAirport.timeZone) : flight.arrivalAt;
     if (arrivalAt <= departureAt) throw new BadRequestException('Arrival must be after departure');
     const updates: Record<string, unknown> = { ...dto, departureAirportId, arrivalAirportId, departureAt, arrivalAt };
-    const result = await this.flightModel.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true });
+    const result = await this.flightModel.findByIdAndUpdate(id, { $set: updates as any }, { new: true, runValidators: true });
     return result;
   }
 
@@ -144,10 +144,10 @@ export class FlightsService {
     const flight = await this.flightModel.findById(flightId);
     if (!flight || !flight.isActive || flight.status !== 'scheduled') throw new NotFoundException('Active scheduled flight not found');
     assertCanManageAirline(user, String(flight.airlineId));
-    if (await this.cabinModel.exists({ flightId: flight._id, cabinClass: dto.cabinClass })) {
+    if (await this.cabinModel.exists({ flightId: flight._id, cabinClass: dto.cabinClass } as any )) {
       throw new BadRequestException('This cabin class already exists for the flight');
     }
-    return this.cabinModel.create({ ...dto, flightId: flight._id });
+    return this.cabinModel.create({ ...dto, flightId: flight._id } as any);
   }
 
   async updateCabin(flightId: string, cabinId: string, dto: UpdateCabinDto, user: AuthUser) {
@@ -160,12 +160,12 @@ export class FlightsService {
     if (dto.capacity !== undefined) {
       const updated = await this.cabinModel.findOneAndUpdate(
         { _id: cabinId, $expr: { $lte: [{ $add: ['$heldSeats', '$bookedSeats'] }, dto.capacity] } },
-        { $set: dto }, { new: true, runValidators: true },
+        { $set: dto as any }, { new: true, runValidators: true },
       );
       if (!updated) throw new BadRequestException('Capacity cannot be lower than already held and booked seats');
       return updated;
     }
-    return this.cabinModel.findByIdAndUpdate(cabinId, { $set: dto }, { new: true, runValidators: true });
+    return this.cabinModel.findByIdAndUpdate(cabinId, { $set: dto as any }, { new: true, runValidators: true });
   }
 
   async cancelFlight(id: string, user: AuthUser) {
@@ -263,7 +263,7 @@ export class FlightsService {
     if (!flights.length) return publicPage([], Number(query.page ?? 1), Number(query.limit ?? 10));
     const flightIds = flights.map((flight) => flight._id);
     const cabinFilter: Record<string, unknown> = { flightId: { $in: flightIds }, isActive: true };
-    if (query.cabinClass) cabinFilter.cabinClass = query.cabinClass;
+    if (query.cabinClass) cabinFilter.cabinClass = query.cabinClass as any ;
     const cabins = await this.cabinModel.find(cabinFilter).lean();
     const cabinMap = new Map<string, typeof cabins>();
     cabins.forEach((cabin) => cabinMap.set(String(cabin.flightId), [...(cabinMap.get(String(cabin.flightId)) ?? []), cabin]));

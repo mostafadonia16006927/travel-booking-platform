@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HoldInventoryDto } from './dto/flight.dto';
-import { AuthUser, CurrentUser, JwtAuthGuard, ROLE, Roles, RolesGuard } from './flights.integration';
+import { CurrentUser, JwtAuthGuard, ROLE, Roles, RolesGuard } from './flights.integration';
 import { FlightInventoryService } from './flight-inventory.service';
+import type { AuthUser } from './flights.integration';
 
 @ApiTags('Flight inventory')
 @Controller('flights/inventory/holds')

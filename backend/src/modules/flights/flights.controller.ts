@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { CabinInputDto, CreateFlightDto, SearchFlightsDto, UpdateCabinDto, UpdateFlightDto } from './dto/flight.dto';
-import { AuthUser, CurrentUser, JwtAuthGuard, ROLE, Roles, RolesGuard } from './flights.integration';
+import {  CurrentUser, JwtAuthGuard, ROLE, Roles, RolesGuard } from './flights.integration';
 import { FlightsService } from './flights.service';
 import { ParseFlightObjectIdPipe } from './utils/object-id.pipe';
+import type { AuthUser } from './flights.integration';
 
 @ApiTags('Flights')
 @Controller('flights')
