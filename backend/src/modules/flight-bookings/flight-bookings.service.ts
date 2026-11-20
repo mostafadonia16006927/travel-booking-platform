@@ -35,7 +35,7 @@ interface FlightForBooking {
   }[];
 }
 
-interface PassengerSummary {
+export interface PassengerSummary {
   fullName: string;
   dateOfBirth: string;
   passengerType: PassengerType;
