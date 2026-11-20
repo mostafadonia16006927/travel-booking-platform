@@ -1,0 +1,60 @@
+
+import {
+  Body,
+  Controller,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCookieAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import type { JwtPayload } from '../../common/types/jwt-payload.type';
+
+import { CreateReportDto } from './dto/create-report.dto';
+import { ReportsService } from './reports.service';
+
+@ApiTags('Reports')
+@Controller('reports')
+export class ReportsController {
+  constructor(
+    private readonly reportsService: ReportsService,
+  ) {}
+
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('traveler')
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Submit a report about content (GEN-09)',
+  })
+  @ApiCreatedResponse({
+    description: 'The report was submitted successfully.',
+  })
+  @ApiBadRequestResponse()
+  @ApiConflictResponse({
+    description: 'The user has already reported this content.',
+  })
+  @ApiUnauthorizedResponse()
+  @ApiForbiddenResponse()
+  createReport(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateReportDto,
+  ) {
+    return this.reportsService.createReport(
+      user.sub,
+      dto,
+    );
+  }
+}
