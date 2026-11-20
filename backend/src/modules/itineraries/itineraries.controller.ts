@@ -46,6 +46,13 @@ export class ItinerariesController {
     return this.itinerariesService.findMine(userId);
   }
 
+  @Post(':id/clone')
+  clonePublic(
+    @CurrentUser('sub') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.itinerariesService.clonePublic(userId, id);
+  }
   @Get(':id')
   findOne(@CurrentUser('sub') userId: string, @Param('id') id: string) {
     return this.itinerariesService.findOne(userId, id);

@@ -128,6 +128,75 @@ export class ItinerariesService {
     return itinerary.save();
   }
 
+  async findPublic() {
+    return this.itineraryModel
+      .find({ visibility: 'public' })
+      .select('-__v')
+      .sort({ updatedAt: -1 })
+      .exec();
+  }
+
+  async findPublicOne(itineraryId: string) {
+    this.validateItineraryId(itineraryId);
+
+    const itinerary = await this.itineraryModel
+      .findOne({ _id: itineraryId, visibility: 'public' })
+      .select('-__v')
+      .exec();
+
+    if (!itinerary) {
+      throw new NotFoundException('Public itinerary not found.');
+    }
+
+    return itinerary;
+  }
+
+  async clonePublic(userId: string, itineraryId: string) {
+    const ownerId = this.validateUserId(userId);
+    this.validateItineraryId(itineraryId);
+
+    const source = await this.itineraryModel
+      .findOne({ _id: itineraryId, visibility: 'public' })
+      .exec();
+
+    if (!source) {
+      throw new NotFoundException('Public itinerary not found.');
+    }
+
+    const clone: any = source.toObject();
+    const originalAuthorId = source.originalAuthorId ?? source.ownerId;
+
+    delete clone._id;
+    delete clone.__v;
+    delete clone.createdAt;
+    delete clone.updatedAt;
+
+    for (const day of clone.days ?? []) {
+      delete day._id;
+
+      for (const activity of day.activities ?? []) {
+        delete activity._id;
+        for (const image of activity.images ?? []) {
+          delete image._id;
+        }
+      }
+
+      for (const budget of day.budgets ?? []) {
+        delete budget._id;
+      }
+
+      for (const transport of day.transports ?? []) {
+        delete transport._id;
+      }
+    }
+
+    return this.itineraryModel.create({
+      ...clone,
+      ownerId,
+      originalAuthorId,
+      visibility: 'private',
+    });
+  }
   async remove(userId: string, itineraryId: string) {
     const itinerary = await this.findOne(userId, itineraryId);
     await itinerary.deleteOne();
