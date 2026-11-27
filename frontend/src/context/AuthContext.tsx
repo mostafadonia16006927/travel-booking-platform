@@ -15,7 +15,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (token: string, userData: User) => void;
+  login: (userData: User) => void;
   logout: () => Promise<void>;
 }
 
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth();
   }, []);
 
-  const login = (token: string, userData: User) => {
+  const login = (userData: User) => {
     // If your backend uses HttpOnly cookies, the browser handles the token.
     // If it uses Bearer tokens, you would save the token to localStorage here.
     setUser(userData);
