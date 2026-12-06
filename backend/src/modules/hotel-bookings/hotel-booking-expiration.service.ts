@@ -8,12 +8,12 @@ import {
   HotelBooking,
   HotelBookingDocument,
   HotelBookingStatus,
-} from './hotel-booking.schema';
+} from './schemas/hotel-booking.schema';
 
 import {
   RoomNightLock,
   RoomNightLockDocument,
-} from './room-night-lock.schema';
+} from './schemas/room-night-lock.schema';
 
 @Injectable()
 export class HotelBookingExpirationService {

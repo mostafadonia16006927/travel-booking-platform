@@ -17,11 +17,11 @@ import {
   HotelBooking,
   HotelBookingDocument,
   HotelBookingStatus,
-} from './hotel-booking.schema';
+} from './schemas/hotel-booking.schema';
 import {
   RoomNightLock,
   RoomNightLockDocument,
-} from './room-night-lock.schema';
+} from './schemas/room-night-lock.schema';
 
 const HOLD_DURATION_MS = 10 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;

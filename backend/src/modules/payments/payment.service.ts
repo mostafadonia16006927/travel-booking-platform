@@ -4,7 +4,11 @@ import {
   NotFoundException,
   InternalServerErrorException,
 } from '@nestjs/common';
-
+import { Payment } from './schemas/payment.schema';
+import { Refund } from './schemas/refund.schema';
+import { PolicyAcceptance } from './schemas/policy-acceptance.schema';
+import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
+import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
@@ -15,21 +19,11 @@ export class PaymentService {
   private stripe: Stripe;
 
   constructor(
-    @InjectModel('Payment')
-    private readonly paymentModel: Model<any>,
-
-    @InjectModel('Refund')
-    private readonly refundModel: Model<any>,
-
-    @InjectModel('PolicyAcceptance')
-    private readonly policyAcceptanceModel: Model<any>,
-
-    @InjectModel('FlightBooking')
-    private readonly flightBookingModel: Model<any>,
-
-    @InjectModel('HotelBooking')
-    private readonly hotelBookingModel: Model<any>,
-
+    @InjectModel(Payment.name) private readonly paymentModel: Model<any>,
+    @InjectModel(Refund.name) private readonly refundModel: Model<any>,
+    @InjectModel(PolicyAcceptance.name) private readonly policyAcceptanceModel: Model<any>,
+    @InjectModel(FlightBooking.name) private readonly flightBookingModel: Model<any>,
+    @InjectModel(HotelBooking.name) private readonly hotelBookingModel: Model<any>,
     private readonly configService: ConfigService,
   ) {
     this.stripe = new Stripe(
@@ -332,5 +326,17 @@ export class PaymentService {
     }
 
     return refund;
+  }
+    // Implementation of the contract for M5
+  async confirmPayment(dto: { bookingId: string; bookingType: 'flight' | 'hotel'; paymentIntentId: string }) {
+    // For now, this is a placeholder that returns success.
+    // In a real flow, this should verify the paymentIntent with Stripe.
+    return { status: 'paid', paidAt: new Date() };
+  }
+
+  async createRefund(dto: { bookingId: string; bookingType: 'flight' | 'hotel'; reason: string }) {
+    // For now, this is a placeholder that returns a fake refund.
+    // In a real flow, you would find the payment and call processRefund.
+    return { refundId: 'refund_123', amount: 0, status: 'pending' };
   }
 }
