@@ -209,13 +209,12 @@ export class PaymentService {
       throw new BadRequestException('No policies available');
     }
 
-    const acceptance = await this.policyAcceptanceModel.create({
-      bookingId: bookingId,
-      bookingType: type,
-      userId: userId,
-      acceptedAt: new Date(),
-      policySnapshot: booking.policies,
-    });
+      const acceptance = await this.policyAcceptanceModel.create({
+        bookingId: bookingId,
+        bookingType: type,
+        userId: userId,
+        acceptedAt: new Date(),
+      });
 
     return {
       message: 'Policies accepted successfully',
@@ -278,7 +277,7 @@ export class PaymentService {
     }
 
     const existingRefund = await this.refundModel.findOne({
-      paymentId: paymentId,
+      paymentId: new Types.ObjectId(paymentId),
     });
 
     if (existingRefund) {
