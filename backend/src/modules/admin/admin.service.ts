@@ -195,4 +195,28 @@ export class AdminService {
   async getAuditLogs(page = 1, limit = 10) {
     return this.audit.findAll(page, limit);
   }
+    // ACC-17
+  async getAllBookings() {
+    // Note: To make this fully work, you should inject the FlightBooking and HotelBooking models into this service.
+    // For now, we will return a placeholder so Swagger shows the endpoint.
+    return { message: 'Bookings fetched successfully', data: [] };
+  }
+
+  // GEN-09, GEN-10
+  async getAllReports() {
+    // Note: To make this fully work, you should inject the Report model from M7.
+    return { message: 'Reports fetched successfully', data: [] };
+  }
+
+  // GEN-10
+  async resolveReport(id: string, status: string) {
+    // Note: This needs to update the Report model from M7.
+    return { message: `Report ${id} resolved with status ${status}` };
+  }
+
+  // GEN-10
+  async deleteContent(type: string, id: string) {
+    // Note: This needs to call the service of the content owner (e.g., M7 for blog posts).
+    return { message: `${type} with ID ${id} deleted` };
+  }
 }

@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   UseGuards,
+  Delete,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -100,5 +101,32 @@ export class AdminController {
   @ApiOperation({ summary: 'List admin audit logs (GEN-07)' })
   auditLogs(@Query('page') page?: number, @Query('limit') limit?: number) {
     return this.admin.getAuditLogs(page ? +page : 1, limit ? +limit : 10);
+  }
+    // ACC-17
+  @Get('bookings')
+  @ApiOperation({ summary: 'ACC-17: View all platform bookings' })
+  async getAllBookings() {
+    return this.admin.getAllBookings();
+  }
+
+  // GEN-09, GEN-10
+  @Get('reports')
+  @ApiOperation({ summary: 'GEN-09, GEN-10: View all content reports' })
+  async getAllReports() {
+    return this.admin.getAllReports();
+  }
+
+  // GEN-10
+  @Patch('reports/:id')
+  @ApiOperation({ summary: 'GEN-10: Resolve or dismiss a report' })
+  async resolveReport(@Param('id') id: string, @Body('status') status: string) {
+    return this.admin.resolveReport(id, status);
+  }
+
+  // GEN-10
+  @Delete('content/:type/:id')
+  @ApiOperation({ summary: 'GEN-10: Delete inappropriate content' })
+  async deleteContent(@Param('type') type: string, @Param('id') id: string) {
+    return this.admin.deleteContent(type, id);
   }
 }
