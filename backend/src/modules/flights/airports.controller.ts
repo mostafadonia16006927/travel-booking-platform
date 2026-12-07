@@ -1,10 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { CreateAirportDto, UpdateAirportDto } from './dto/airport.dto';
 import { SearchAirportsDto } from './dto/flight.dto';
 import { JwtAuthGuard, ROLE, Roles, RolesGuard } from './flights.integration';
 import { FlightsService } from './flights.service';
 import { ParseFlightObjectIdPipe } from './utils/object-id.pipe';
+@ApiBearerAuth('access-token')
 
 @ApiTags('Airports')
 @Controller('airports')
