@@ -7,12 +7,12 @@ import { HotelsModule } from '../hotels/hotels.module';
 import {
   HotelBooking,
   HotelBookingSchema,
-} from './hotel-booking.schema';
+} from './schemas/hotel-booking.schema';
 
 import {
   RoomNightLock,
   RoomNightLockSchema,
-} from './room-night-lock.schema';
+} from './schemas/room-night-lock.schema';
 
 import { HotelBookingsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';

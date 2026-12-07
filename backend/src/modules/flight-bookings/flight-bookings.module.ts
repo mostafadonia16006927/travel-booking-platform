@@ -15,7 +15,7 @@ import {
 import {
   PolicyAcceptance,
   PolicyAcceptanceSchema,
-} from './schemas/policy-acceptance.schema';
+} from '../payments/schemas/policy-acceptance.schema';
 
 @Module({
   imports: [
