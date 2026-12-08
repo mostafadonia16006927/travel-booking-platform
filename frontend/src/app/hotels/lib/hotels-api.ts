@@ -4,7 +4,7 @@
  * >>> If your project keeps the shared `api` object somewhere else, change ONLY
  * >>> the next line (for example: import { api } from '@/lib/api';)
  */
-import api from './local-api';
+import { api } from '@/api/axios';
 
 import type {
   AdminHotel,
