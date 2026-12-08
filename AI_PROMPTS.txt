@@ -21,3 +21,20 @@ Prompt:
 How the output was used:
 <what you kept, what you changed, how it was integrated>
 ================================================
+
+
+================================================
+Date: 2026-12-07
+Student: Mostafa Donia
+Tool: Codex
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-17, FLT-03, FLT-04, FLT-05
+Prompt:
+Complete the M2 flights frontend work: public flight search and filters, flight
+details, admin flight list/create/cancel, using the shared Axios client and
+useAuth hook, then create a pull request.
+How the output was used:
+Added the public search, flight details, and admin flight management routes in
+the M2-owned frontend folders. Matched request parameters and payloads to the
+existing flight API, added reusable flight card and filter components, and
+opened a feature branch for review.
+================================================
