@@ -22,6 +22,9 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { JwtPayload } from '../../common/types/jwt-payload.type';
 
+import { Patch, Param } from '@nestjs/common';
+import { ReportStatus } from './schemas/report.schema';
+
 import { CreateReportDto } from './dto/create-report.dto';
 import { ReportsService } from './reports.service';
 
@@ -56,5 +59,19 @@ export class ReportsController {
       user.sub,
       dto,
     );
+  }
+    @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'GEN-10: Resolve a report (dismiss, hide, or delete)',
+  })
+  resolveReport(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body('status') status: ReportStatus,
+  ) {
+    return this.reportsService.resolveReport(id, status, user.sub);
   }
 }
