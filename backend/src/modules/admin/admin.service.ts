@@ -143,11 +143,21 @@ export class AdminService {
   // We record the state change as an audit entry + notify the moderator.
   // The actual provider collection (hotels / airlines) is owned by M4 / M2.
   // This endpoint will be extended by M4 / M2 to update their collections.
-  async deactivateProvider(
+    async deactivateProvider(
     admin: JwtPayload,
     type: 'hotel' | 'airline',
     providerId: string,
   ) {
+    const { ObjectId } = require('mongoose');
+    
+    // 1. Actually deactivate the provider in the database
+    const collection = type === 'hotel' ? 'hotels' : 'airlines';
+    await this.userModel.db.collection(collection).updateOne(
+      { _id: new ObjectId(providerId) },
+      { $set: { isActive: false } }
+    );
+
+    // 2. Log the action
     await this.audit.log({
       adminId: admin.sub,
       adminEmail: admin.email,
@@ -156,7 +166,8 @@ export class AdminService {
       targetId: providerId,
       details: { type },
     });
-    // notify the assigned moderator
+
+    // 3. Notify the assigned moderator
     const moderators = await this.userModel
       .find({ providerId, role: type === 'hotel' ? 'hotel_moderator' : 'airline_moderator' })
       .exec();
@@ -174,6 +185,16 @@ export class AdminService {
     type: 'hotel' | 'airline',
     providerId: string,
   ) {
+    const { ObjectId } = require('mongoose');
+
+    // 1. Actually reactivate the provider in the database
+    const collection = type === 'hotel' ? 'hotels' : 'airlines';
+    await this.userModel.db.collection(collection).updateOne(
+      { _id: new ObjectId(providerId) },
+      { $set: { isActive: true } }
+    );
+
+    // 2. Log the action
     await this.audit.log({
       adminId: admin.sub,
       adminEmail: admin.email,
@@ -182,6 +203,8 @@ export class AdminService {
       targetId: providerId,
       details: { type },
     });
+
+    // 3. Notify the assigned moderator
     const moderators = await this.userModel
       .find({ providerId, role: type === 'hotel' ? 'hotel_moderator' : 'airline_moderator' })
       .exec();
@@ -190,9 +213,50 @@ export class AdminService {
     }
     return { message: `${type} reactivated` };
   }
-
+ 
   // GEN-07
   async getAuditLogs(page = 1, limit = 10) {
     return this.audit.findAll(page, limit);
   }
+    // ACC-17
+  async getAllBookings() {
+    const flightBookings = await this.userModel.db.collection('flightbookings').find().toArray();
+    const hotelBookings = await this.userModel.db.collection('hotelbookings').find().toArray();
+    return { flightBookings, hotelBookings };
+  }
+
+  // GEN-09, GEN-10
+  async getAllReports() {
+    return this.userModel.db.collection('reports').find({ status: 'open' }).toArray();
+  }
+
+  // GEN-10
+  async resolveReport(id: string, status: string) {
+    const { ObjectId } = require('mongoose');
+    const result = await this.userModel.db.collection('reports').updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { status, resolvedAt: new Date() } }
+    );
+    if (result.matchedCount === 0) throw new NotFoundException('Report not found');
+    return { message: `Report ${id} resolved as ${status}` };
+  }
+
+  // GEN-10
+  async deleteContent(type: string, id: string) {
+    const { ObjectId } = require('mongoose');
+    let collection = '';
+
+    if (type === 'post') collection = 'blog_posts';
+    if (type === 'comment') collection = 'blog_comments';
+    if (type === 'itinerary') collection = 'itineraries';
+    if (type === 'review') collection = 'reviews';
+
+    if (!collection) throw new BadRequestException('Invalid content type');
+
+    const result = await this.userModel.db.collection(collection).deleteOne({ _id: new ObjectId(id) });
+
+    if (result.deletedCount === 0) throw new NotFoundException('Content not found');
+    return { message: `${type} deleted successfully` };
+  }
+    
 }
