@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { NotFoundException } from '@nestjs/common';
+
 
 import {
   Report,
@@ -74,5 +76,31 @@ export class ReportsService {
     return this.reportModel
       .findById(reportId)
       .exec();
+  }
+    async resolveReport(reportId: string, status: ReportStatus, adminId: string) {
+    if (!Types.ObjectId.isValid(reportId)) {
+      throw new BadRequestException('Invalid report ID.');
+    }
+    if (!Types.ObjectId.isValid(adminId)) {
+      throw new BadRequestException('Invalid admin ID.');
+    }
+
+    const report = await this.reportModel.findByIdAndUpdate(
+      reportId,
+      {
+        $set: {
+          status,
+          resolvedBy: new Types.ObjectId(adminId),
+          resolvedAt: new Date(),
+        },
+      },
+      { new: true },
+    ).exec();
+
+    if (!report) {
+      throw new NotFoundException('Report not found.');
+    }
+
+    return report;
   }
 }
