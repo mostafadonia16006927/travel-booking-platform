@@ -1,10 +1,14 @@
-
 import {
   BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { FlightBooking } from './schemas/flight-booking.schema';
+import { Flight } from '../flights/schemas/flight.schema';
+import { Cabin } from '../flights/schemas/cabin.schema';
+import { BookingStatus } from './enums/booking-status.enum';
 import { CreateFlightBookingDto } from './dto/create-flight-booking.dto';
 
 type PassengerType = 'adult' | 'child' | 'infant';
@@ -48,8 +52,11 @@ export interface PassengerSummary {
 
 @Injectable()
 export class FlightBookingsService {
-  // This method is intentionally independent of the database.
-  // Connect it to M2's FlightsService in the next integration step.
+  constructor(
+    @InjectModel(FlightBooking.name) private bookingModel: Model<any>,
+    @InjectModel(Flight.name) private flightModel: Model<any>,
+    @InjectModel(Cabin.name) private cabinModel: Model<any>,
+  ) {}
 
   calculatePassengerAge(dateOfBirth: string): number {
     const birthDate = new Date(dateOfBirth);
@@ -84,9 +91,7 @@ export class FlightBookingsService {
 
   validatePassengers(passengers: CreateFlightBookingDto['passengers']) {
     if (!passengers || passengers.length === 0) {
-      throw new BadRequestException(
-        'At least one passenger is required',
-      );
+      throw new BadRequestException('At least one passenger is required');
     }
 
     const types = passengers.map((passenger) =>
@@ -111,7 +116,8 @@ export class FlightBookingsService {
     return types;
   }
 
-  createBookingSummary(
+  // Helper method that calculates the summary from a flight object
+  buildSummary(
     flight: FlightForBooking,
     cabinCategory: string,
     dto: CreateFlightBookingDto,
@@ -121,27 +127,21 @@ export class FlightBookingsService {
     }
 
     if (flight.status !== 'Scheduled') {
-      throw new BadRequestException(
-        'This flight is not available for booking',
-      );
+      throw new BadRequestException('This flight is not available for booking');
     }
 
-    const cabin = flight.cabins.find(
-      (item) => item.category === cabinCategory,
-    );
+    const cabin = flight.cabins.find((item) => item.category === cabinCategory);
 
     if (!cabin) {
-      throw new BadRequestException(
-        'Selected cabin category is unavailable',
-      );
+      throw new BadRequestException('Selected cabin category is unavailable');
     }
 
     const passengerTypes = this.validatePassengers(dto.passengers);
 
     let total = 0;
 
-    const passengerSummaries: PassengerSummary[] =
-      dto.passengers.map((passenger, index) => {
+    const passengerSummaries: PassengerSummary[] = dto.passengers.map(
+      (passenger, index) => {
         const baggage = passenger.extraBaggage;
         const bags = baggage?.bags ?? 0;
 
@@ -158,10 +158,7 @@ export class FlightBookingsService {
         const weightPerBag = baggage?.weightPerBagKg ?? 0;
 
         if (bags > 0) {
-          if (
-            weightPerBag <= 0 ||
-            weightPerBag > cabin.maxBaggageWeightKg
-          ) {
+          if (weightPerBag <= 0 || weightPerBag > cabin.maxBaggageWeightKg) {
             throw new BadRequestException(
               `Invalid baggage weight for ${passenger.fullName}`,
             );
@@ -176,11 +173,8 @@ export class FlightBookingsService {
 
         const passengerType = passengerTypes[index];
 
-        // Infants pay 10% of the cabin fare and do not occupy a seat.
         const fare =
-          passengerType === 'infant'
-            ? cabin.price * 0.1
-            : cabin.price;
+          passengerType === 'infant' ? cabin.price * 0.1 : cabin.price;
 
         const baggageFee = bags * cabin.extraBagPrice;
         const passengerTotal = fare + baggageFee;
@@ -197,7 +191,8 @@ export class FlightBookingsService {
           baggageFee,
           total: passengerTotal,
         };
-      });
+      },
+    );
 
     return {
       flight: {
@@ -213,5 +208,73 @@ export class FlightBookingsService {
       total,
       currency: 'EGP',
     };
+  }
+
+  // Fetches from DB and calls buildSummary
+  async getBookingSummary(dto: CreateFlightBookingDto) {
+    const flight = await this.flightModel.findById(dto.flightId).lean();
+    if (!flight) throw new NotFoundException('Flight not found');
+
+    const cabin = await this.cabinModel
+      .findOne({ flightId: dto.flightId })
+      .lean();
+    if (!cabin)
+      throw new NotFoundException('No cabins available for this flight');
+
+    return this.buildSummary(
+      {
+        _id: String(flight._id),
+        flightNumber: flight.flightNumber,
+        departureAirport: String(flight.departureAirportId),
+        arrivalAirport: String(flight.arrivalAirportId),
+        departureDate: flight.departureAt,
+        arrivalDate: flight.arrivalAt,
+        status: flight.status === 'scheduled' ? 'Scheduled' : 'Cancelled',
+        cabins: [
+          {
+            category: cabin.cabinClass,
+            price: cabin.price,
+            freeBaggageAllowance: cabin.checkedBaggageKg,
+            maxBaggageWeightKg: 23,
+            extraBagPrice: 500,
+            maxExtraBagsPerPassenger: 2,
+          },
+        ],
+      },
+      cabin.cabinClass,
+      dto,
+    );
+  }
+
+  async createBooking(dto: CreateFlightBookingDto, userId: string) {
+    const summary = await this.getBookingSummary(dto);
+
+    const booking = await this.bookingModel.create({
+      userId,
+      segments: [
+        {
+          flightId: dto.flightId,
+          airlineId: summary.flight.id,
+          direction: 'OUTBOUND',
+          cabin: summary.cabinCategory,
+          farePerSeat: summary.total / dto.passengers.length,
+          departureUtc: new Date(),
+        },
+      ],
+      passengers: dto.passengers.map((p) => ({
+        fullName: p.fullName,
+        dateOfBirth: new Date(p.dateOfBirth),
+        passportNumber: p.passportOrIdNumber,
+        type: 'ADULT',
+        extraBags: p.extraBaggage?.bags ?? 0,
+        extraBagWeightKg: p.extraBaggage?.weightPerBagKg ?? 0,
+      })),
+      baggageFee: 0,
+      totalAmount: summary.total,
+      status: BookingStatus.PENDING_PAYMENT,
+      reference: `BK-${Date.now()}`,
+    });
+
+    return booking;
   }
 }

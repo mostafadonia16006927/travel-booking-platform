@@ -1,41 +1,26 @@
-
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { FlightBookingsService } from './flight-bookings.service';
+import { FlightBookingsController } from './flight-bookings.controller';
 import {
   FlightBooking,
   FlightBookingSchema,
 } from './schemas/flight-booking.schema';
-
-import {
-  Passenger,
-  PassengerSchema,
-} from './schemas/passenger.schema';
-
-import {
-  PolicyAcceptance,
-  PolicyAcceptanceSchema,
-} from '../payments/schemas/policy-acceptance.schema';
+import { Passenger, PassengerSchema } from './schemas/passenger.schema';
+import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
+import { Cabin, CabinSchema } from '../flights/schemas/cabin.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-      {
-        name: FlightBooking.name,
-        schema: FlightBookingSchema,
-      },
-      {
-        name: Passenger.name,
-        schema: PassengerSchema,
-      },
-      {
-        name: PolicyAcceptance.name,
-        schema: PolicyAcceptanceSchema,
-      },
+      { name: FlightBooking.name, schema: FlightBookingSchema },
+      { name: Passenger.name, schema: PassengerSchema },
+      { name: Flight.name, schema: FlightSchema },
+      { name: Cabin.name, schema: CabinSchema },
     ]),
   ],
-  controllers: [],
-  providers: [],
-  exports: [MongooseModule],
+  controllers: [FlightBookingsController],
+  providers: [FlightBookingsService],
+  exports: [FlightBookingsService, MongooseModule],
 })
 export class FlightBookingsModule {}
