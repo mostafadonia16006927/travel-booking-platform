@@ -15,6 +15,7 @@ import {
 } from "../contract";
 import { useBlogViewer } from "../useBlogViewer";
 
+
 function PostView({ id }: { id: string }) {
   const viewer = useBlogViewer();
   const [post, setPost] = useState<PostDetail>();
@@ -61,8 +62,22 @@ function PostView({ id }: { id: string }) {
       setLiking(false);
     }
   }
+    async function reportPost() {
+    const reason = window.prompt('Why are you reporting this post?');
+    if (!reason?.trim()) return;
+    try {
+      await api.post('/reports', {
+        contentType: 'post',
+        contentId: id,
+        reason: reason.trim(),
+      });
+      alert('Report submitted. Thank you.');
+    } catch {
+      alert('Could not submit report. You may have already reported this post.');
+    }
+  }
 
-  return (
+    return (
     <BlogFrame>
       <Link
         href="/blog"
@@ -148,6 +163,12 @@ function PostView({ id }: { id: string }) {
                   >
                     Remove like
                   </button>
+                  <button
+                    className={secondary}
+                    onClick={reportPost}
+                  >
+                    Report post
+                  </button>
                 </>
               )}
             </div>
@@ -168,6 +189,8 @@ function PostView({ id }: { id: string }) {
       )}
     </BlogFrame>
   );
+
+  
 }
 
 function PostFromRoute() {

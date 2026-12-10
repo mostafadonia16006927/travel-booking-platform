@@ -4,6 +4,7 @@ import {
   Controller,
   Post,
   UseGuards,
+  Get,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -74,4 +75,12 @@ export class ReportsController {
   ) {
     return this.reportsService.resolveReport(id, status, user.sub);
   }
+  @Get()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
+@ApiCookieAuth()
+@ApiOperation({ summary: 'GEN-09: List all open reports' })
+findAll() {
+  return this.reportsService.findOpenReports();
+}
 }

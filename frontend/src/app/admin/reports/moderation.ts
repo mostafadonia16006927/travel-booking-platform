@@ -42,4 +42,7 @@ export function resolveReport(reportId: string, action: ModerationAction) {
   return api.patch(`${reportsPath}/${encodeURIComponent(reportId)}`, {
     action,
   });
+
 }
+    
+
