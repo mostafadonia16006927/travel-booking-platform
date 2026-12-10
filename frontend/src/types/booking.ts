@@ -32,10 +32,10 @@ export interface FlightBooking {
   _id: string;
   reference?: string;
   status: string;
-  baseFare?: number;
-  taxes?: number;
-  baggageFees?: number;
   totalPrice?: number;
+  baggageFee?: number; // what the backend returns
+  baseFare?: number; // optional, only if the backend ever sends it
+  taxes?: number; // optional, only if the backend ever sends it
   currency?: string;
   passengers?: Passenger[];
 }
