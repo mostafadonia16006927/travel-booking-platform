@@ -79,8 +79,22 @@ export default function CommentSection(props: Props) {
       },
     );
   }
+    async function reportComment(id: string) {
+    const reason = window.prompt('Why are you reporting this comment?');
+    if (!reason?.trim()) return;
+    try {
+      await api.post('/reports', {
+        contentType: 'comment',
+        contentId: id,
+        reason: reason.trim(),
+      });
+      alert('Report submitted. Thank you.');
+    } catch {
+      alert('Could not submit report. You may have already reported this comment.');
+    }
+  }
 
-  return (
+    return (
     <section
       aria-labelledby="comments-heading"
       className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 sm:p-8"
@@ -158,6 +172,13 @@ export default function CommentSection(props: Props) {
                       >
                         Delete
                       </button>
+                      <button
+                        type="button"
+                        className="text-red-800 underline"
+                        onClick={() => reportComment(comment._id)}
+                      >
+                        Report
+                      </button>
                     </div>
                   )}
                 </>
@@ -200,4 +221,6 @@ export default function CommentSection(props: Props) {
       )}
     </section>
   );
+
+  
 }
