@@ -2,8 +2,11 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createFlightBooking, holdSeats } from "@/api/flightBookings";
+import { startPayment } from "@/api/payments";
 import HoldTimer from "@/components/bookings/HoldTimer";
 import PassengerForm from "@/components/bookings/PassengerForm";
+import PriceSummary from "@/components/bookings/PriceSummary";
+import PolicyAcceptance from "@/components/bookings/PolicyAcceptance";
 import { FlightBooking, HoldResponse, Passenger, PassengerType } from "@/types/booking";
 
 const emptyPassenger = (type: PassengerType): Passenger => ({
@@ -63,6 +66,8 @@ function BookingCheckout() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState<FlightBooking | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
   const [passengers, setPassengers] = useState<Passenger[]>([
     ...Array.from({ length: adults }, () => emptyPassenger("adult")),
@@ -106,6 +111,18 @@ function BookingCheckout() {
     }
   };
 
+  const handlePay = async () => {
+    if (!booking) return;
+    setPaying(true);
+    setError("");
+    try {
+      await startPayment(booking._id);
+    } catch (e) {
+      setError(errMsg(e));
+      setPaying(false);
+    }
+  };
+
   if (loading) return <p className="p-6">Holding your seats...</p>;
 
   if (expired) {
@@ -113,7 +130,10 @@ function BookingCheckout() {
       <div className="mx-auto max-w-xl space-y-4 p-6">
         <h1 className="text-2xl font-bold">Your seat hold has expired</h1>
         <p>The seats were released. Please search again.</p>
-        <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => router.push("/flights")}>
+        <button
+          className="rounded bg-blue-600 px-4 py-2 text-white"
+          onClick={() => router.push("/flights")}
+        >
           Search again
         </button>
       </div>
@@ -125,7 +145,10 @@ function BookingCheckout() {
       <div className="mx-auto max-w-xl space-y-4 p-6">
         <h1 className="text-2xl font-bold">Could not hold seats</h1>
         <p className="text-red-600">{error}</p>
-        <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => router.push("/flights")}>
+        <button
+          className="rounded bg-blue-600 px-4 py-2 text-white"
+          onClick={() => router.push("/flights")}
+        >
           Back to flights
         </button>
       </div>
@@ -135,9 +158,18 @@ function BookingCheckout() {
   if (booking) {
     return (
       <div className="mx-auto max-w-xl space-y-4 p-6">
-        <h1 className="text-2xl font-bold">Booking created</h1>
-        <p>Booking ID: {booking._id}</p>
-        {/* TODO: render the payment member's PriceSummary, PolicyAcceptance and Pay button here */}
+        <h1 className="text-2xl font-bold">Review and pay</h1>
+        <HoldTimer expiresAt={hold.expiresAt} onExpire={handleExpire} />
+        <PriceSummary booking={booking} />
+        <PolicyAcceptance bookingId={booking._id} onAccepted={() => setAccepted(true)} />
+        {error && <p className="text-red-600">{error}</p>}
+        <button
+          className="rounded bg-green-600 px-6 py-2 text-white disabled:opacity-50"
+          disabled={!accepted || paying}
+          onClick={handlePay}
+        >
+          {paying ? "Redirecting to Stripe..." : "Pay now"}
+        </button>
       </div>
     );
   }

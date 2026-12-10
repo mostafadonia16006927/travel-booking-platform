@@ -32,7 +32,17 @@ export interface FlightBooking {
   _id: string;
   reference?: string;
   status: string;
+  baseFare?: number;
+  taxes?: number;
+  baggageFees?: number;
   totalPrice?: number;
   currency?: string;
   passengers?: Passenger[];
+}
+
+export interface Payment {
+  _id: string;
+  bookingId: string;
+  status: string; // e.g. pending, succeeded, failed, expired
+  checkoutUrl?: string;
 }
