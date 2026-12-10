@@ -37,6 +37,11 @@ export default function Navbar() {
                     Admin Dashboard
                   </Link>
                 )}
+                {(user.role === 'airline_moderator' || user.role === 'hotel_moderator') && (
+                  <Link href="/moderator" className="text-sm font-medium text-blue-600 hover:text-blue-700">
+                    Provider Dashboard
+                  </Link>
+                )}
                 <span className="text-sm text-gray-700">Hi, {user.name}</span>
                 <button
                   onClick={logout}
