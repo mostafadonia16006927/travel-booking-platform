@@ -1,14 +1,32 @@
 import api from "./axios";
 import { Payment } from "@/types/booking";
 
-export const startPayment = async (bookingId: string) => {
-  const { data } = await api.post("/payments", { bookingId });
-  if (data.checkoutUrl) window.location.href = data.checkoutUrl; // adjust to Swagger
+export interface CreatePaymentResult {
+  paymentId: string;
+  clientSecret: string;
+}
+
+export const createPayment = async (
+  bookingId: string
+): Promise<CreatePaymentResult> => {
+  const { data } = await api.post("/payments", {
+    bookingType: "flight",
+    bookingId,
+  });
+  return {
+    paymentId: data.paymentId ?? data._id ?? data.id,
+    clientSecret: data.clientSecret,
+  };
 };
 
-export const retryPayment = async (paymentId: string) => {
+export const retryPayment = async (
+  paymentId: string
+): Promise<CreatePaymentResult> => {
   const { data } = await api.post(`/payments/${paymentId}/retry`);
-  if (data.checkoutUrl) window.location.href = data.checkoutUrl;
+  return {
+    paymentId: data.paymentId ?? data._id ?? data.id ?? paymentId,
+    clientSecret: data.clientSecret,
+  };
 };
 
 export const getPayment = (paymentId: string): Promise<Payment> =>

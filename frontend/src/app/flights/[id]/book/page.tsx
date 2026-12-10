@@ -2,11 +2,12 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { createFlightBooking, holdSeats } from "@/api/flightBookings";
-import { startPayment } from "@/api/payments";
+import { createPayment } from "@/api/payments";
 import HoldTimer from "@/components/bookings/HoldTimer";
 import PassengerForm from "@/components/bookings/PassengerForm";
 import PriceSummary from "@/components/bookings/PriceSummary";
 import PolicyAcceptance from "@/components/bookings/PolicyAcceptance";
+import StripePayment from "@/components/bookings/StripePayment";
 import { FlightBooking, HoldResponse, Passenger, PassengerType } from "@/types/booking";
 
 const emptyPassenger = (type: PassengerType): Passenger => ({
@@ -68,6 +69,7 @@ function BookingCheckout() {
   const [booking, setBooking] = useState<FlightBooking | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [payment, setPayment] = useState<{ paymentId: string; clientSecret: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
   const [passengers, setPassengers] = useState<Passenger[]>([
     ...Array.from({ length: adults }, () => emptyPassenger("adult")),
@@ -78,7 +80,7 @@ function BookingCheckout() {
   const held = useRef(false);
 
   useEffect(() => {
-    if (held.current) return; // avoid double hold in React strict mode
+    if (held.current) return;
     held.current = true;
     holdSeats({ flightId: id, cabinClass: cabin, adults, children, infants })
       .then(setHold)
@@ -116,9 +118,10 @@ function BookingCheckout() {
     setPaying(true);
     setError("");
     try {
-      await startPayment(booking._id);
+      setPayment(await createPayment(booking._id));
     } catch (e) {
       setError(errMsg(e));
+    } finally {
       setPaying(false);
     }
   };
@@ -163,13 +166,17 @@ function BookingCheckout() {
         <PriceSummary booking={booking} />
         <PolicyAcceptance bookingId={booking._id} onAccepted={() => setAccepted(true)} />
         {error && <p className="text-red-600">{error}</p>}
-        <button
-          className="rounded bg-green-600 px-6 py-2 text-white disabled:opacity-50"
-          disabled={!accepted || paying}
-          onClick={handlePay}
-        >
-          {paying ? "Redirecting to Stripe..." : "Pay now"}
-        </button>
+        {!payment ? (
+          <button
+            className="rounded bg-green-600 px-6 py-2 text-white disabled:opacity-50"
+            disabled={!accepted || paying}
+            onClick={handlePay}
+          >
+            {paying ? "Preparing payment..." : "Continue to payment"}
+          </button>
+        ) : (
+          <StripePayment clientSecret={payment.clientSecret} paymentId={payment.paymentId} />
+        )}
       </div>
     );
   }
