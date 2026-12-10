@@ -13,8 +13,10 @@ function localDate(daysAhead = 0) {
   date.setDate(date.getDate() + daysAhead);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
+import { Suspense } from 'react';
 
-export default function FlightsPage() {
+function FlightsPageContent() {
+  // ... all the existing code (unchanged)
   const [airports, setAirports] = useState<Airport[]>([]);
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
@@ -128,4 +130,13 @@ export default function FlightsPage() {
       </section>
     </div>
   );
+}
+
+export default function FlightsPage() {
+   return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-500">Loading flights...</div>}>
+      <FlightsPageContent />
+    </Suspense>
+  );
+  
 }
