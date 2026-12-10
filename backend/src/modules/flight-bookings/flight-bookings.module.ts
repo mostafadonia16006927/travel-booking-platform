@@ -9,6 +9,7 @@ import {
 import { Passenger, PassengerSchema } from './schemas/passenger.schema';
 import { Flight, FlightSchema } from '../flights/schemas/flight.schema';
 import { Cabin, CabinSchema } from '../flights/schemas/cabin.schema';
+import { FlightsModule } from '../flights/flights.module';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { Cabin, CabinSchema } from '../flights/schemas/cabin.schema';
       { name: Passenger.name, schema: PassengerSchema },
       { name: Flight.name, schema: FlightSchema },
       { name: Cabin.name, schema: CabinSchema },
-    ]),
+    ]),FlightsModule
   ],
   controllers: [FlightBookingsController],
   providers: [FlightBookingsService],

@@ -7,6 +7,7 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
+import { api } from "@/api/axios";
 
 const stripePromise = loadStripe(
   process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY as string
@@ -18,20 +19,36 @@ function CheckoutForm({ paymentId }: { paymentId: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async () => {
+    const handleSubmit = async () => {
     if (!stripe || !elements) return;
     setLoading(true);
     setError("");
+    
     const { error: stripeError } = await stripe.confirmPayment({
       elements,
       confirmParams: {
         return_url: `${window.location.origin}/payments/success?paymentId=${paymentId}`,
       },
+      redirect: "if_required", // <-- Add this so we can simulate the webhook BEFORE redirecting
     });
+
     if (stripeError) {
       setError(stripeError.message ?? "Payment failed.");
       setLoading(false);
+      return;
     }
+
+    // SIMULATE THE WEBHOOK (because we are not using the Stripe CLI)
+    try {
+      await fetch(`http://localhost:3000/api/payments/simulate-webhook/${paymentId}`, {
+        method: 'POST',
+      });
+    } catch (e) {
+      console.log("Webhook simulation failed", e);
+    }
+
+    // Now redirect to the success page
+    window.location.href = `/payments/success?paymentId=${paymentId}`;
   };
 
   return (

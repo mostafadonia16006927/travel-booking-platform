@@ -17,8 +17,9 @@ function CancelContent() {
     setError("");
     try {
       setRetry(await retryPayment(paymentId));
-    } catch (e: any) {
-      setError(e?.response?.data?.message || "Could not retry payment.");
+    } catch (e: unknown) {
+      const error = e as { response?: { data?: { message?: string } } };
+      setError(error?.response?.data?.message || "Could not retry payment.");
     } finally {
       setLoading(false);
     }

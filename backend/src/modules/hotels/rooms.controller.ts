@@ -28,7 +28,7 @@ export class RoomsController {
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+    @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'List all rooms of my hotel (moderator)' })
   list(@Param('id', ParseObjectIdPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.roomsService.list(id, user);
@@ -36,7 +36,7 @@ export class RoomsController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+  @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-03: Add a room' })
   create(@Param('id', ParseObjectIdPipe) id: string, @Body() dto: CreateRoomDto, @CurrentUser() user: AuthUser) {
     return this.roomsService.create(id, dto, user);
@@ -44,7 +44,7 @@ export class RoomsController {
 
   @Patch(':roomId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+  @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-05, HTL-06: Edit a room (beds, occupancy, price) or deactivate it (isActive=false)' })
   update(
     @Param('id', ParseObjectIdPipe) id: string,
@@ -57,7 +57,7 @@ export class RoomsController {
 
   @Delete(':roomId')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+  @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-06: Delete a room (only if it was never reserved)' })
   remove(
     @Param('id', ParseObjectIdPipe) id: string,
@@ -69,7 +69,7 @@ export class RoomsController {
 
   @Post(':roomId/availability')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+  @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-04: Define a bookable date range for a room (ranges must not overlap)' })
   addAvailability(
     @Param('id', ParseObjectIdPipe) id: string,
@@ -82,7 +82,7 @@ export class RoomsController {
 
   @Patch(':roomId/availability')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+  @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-05, HTL-06: Block / unblock dates or remove a bookable range' })
   updateAvailability(
     @Param('id', ParseObjectIdPipe) id: string,

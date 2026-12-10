@@ -1,5 +1,5 @@
 import {
-  Controller, Post, Get, Param, Body, Headers, BadRequestException, UseGuards, Req,
+  Controller, Post, Get, Param, Body, Headers, BadRequestException, UseGuards, Req,NotFoundException
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -85,4 +85,25 @@ export class PaymentController {
   async getRefund(@Param('id') id: string) {
     return this.paymentService.getRefund(id);
   }
+    @Post('simulate-webhook/:paymentId')
+  @ApiOperation({ summary: 'Simulate Stripe webhook for local testing' })
+  async simulateWebhook(@Param('paymentId') paymentId: string) {
+    const payment = await this.paymentService['paymentModel'].findById(paymentId);
+    if (!payment) throw new NotFoundException('Payment not found');
+    
+    await this.paymentService.handleWebhook({
+      type: 'payment_intent.succeeded',
+      data: {
+        object: {
+          id: payment.stripePaymentIntentId,
+          amount: Math.round(payment.amount * 100),
+          currency: payment.currency.toLowerCase(),
+        },
+      },
+    } as any);
+
+    return { message: 'Webhook simulated successfully' };
+  }
+    
+    
 }

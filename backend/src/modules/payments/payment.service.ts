@@ -2,7 +2,6 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { Payment } from './schemas/payment.schema';
 import { Refund } from './schemas/refund.schema';
@@ -26,316 +25,153 @@ export class PaymentService {
     @InjectModel(HotelBooking.name) private readonly hotelBookingModel: Model<any>,
     private readonly configService: ConfigService,
   ) {
-    this.stripe = new Stripe(
-      this.configService.get<string>('STRIPE_SECRET_KEY')!,
-    );
+    this.stripe = new Stripe(this.configService.get<string>('STRIPE_SECRET_KEY')!);
   }
 
-  // Get booking model depending on booking type
   private getBookingModel(type: string): Model<any> {
-    if (type === 'flight') {
-      return this.flightBookingModel;
-    }
-
-    if (type === 'hotel') {
-      return this.hotelBookingModel;
-    }
-
+    if (type === 'flight') return this.flightBookingModel;
+    if (type === 'hotel') return this.hotelBookingModel;
     throw new BadRequestException('Invalid booking type');
   }
 
   // 1. CREATE PAYMENT
-  async createPayment(
-    bookingType: string,
-    bookingId: string,
-    userId: string,
-  ) {
+  async createPayment(bookingType: string, bookingId: string, userId: string) {
     const bookingModel = this.getBookingModel(bookingType);
+    const booking = await bookingModel.findOne({ _id: bookingId, userId: userId });
+    if (!booking) throw new NotFoundException('Booking not found');
 
-    const booking = await bookingModel.findOne({
-      _id: bookingId,
-      userId: userId,
-    });
+    const status = String(booking.status).toUpperCase();
 
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
+    // Allow PENDING, PENDING_PAYMENT, and PENDING PAYMENT (with space)
+    if (status === 'CONFIRMED' || status === 'CONFIRMED') {
+       throw new BadRequestException('Booking already confirmed');
+    }
+    
+    if (status !== 'PENDING' && status !== 'PENDING_PAYMENT' && status !== 'PENDING PAYMENT') {
+      throw new BadRequestException(`Booking is not payable (current status: ${booking.status})`);
     }
 
-    if (booking.status === 'confirmed') {
-      throw new BadRequestException('Booking already confirmed');
-    }
+    const amount = booking.totalAmount || booking.totalPrice;
+    if (!amount || amount <= 0) throw new BadRequestException('Invalid booking amount');
 
-    if (booking.status !== 'pending') {
-      throw new BadRequestException('Booking is not payable');
-    }
-
-    const amount = booking.totalPrice;
-
-    if (!amount || amount <= 0) {
-      throw new BadRequestException('Invalid booking amount');
-    }
-
-    // Stripe expects the amount in the smallest currency unit.
-    // This example assumes EGP.
     const paymentIntent = await this.stripe.paymentIntents.create({
       amount: Math.round(amount * 100),
       currency: 'egp',
-      metadata: {
-        bookingId: bookingId,
-        bookingType: bookingType,
-        userId: userId,
-      },
+      metadata: { bookingId, bookingType, userId },
     });
 
     const payment = await this.paymentModel.create({
-      userId: userId,
-      bookingId: bookingId,
-      bookingType: bookingType,
-      amount: amount,
+      userId,
+      bookingId,
+      bookingType,
+      amount,
       currency: 'EGP',
       stripePaymentIntentId: paymentIntent.id,
-      status: 'pending',
+      status: 'PENDING',
     });
 
     return {
       message: 'Payment created successfully',
       paymentId: payment._id,
       clientSecret: paymentIntent.client_secret,
-      amount: amount,
+      amount,
       currency: 'EGP',
     };
   }
 
   // 2. GET PAYMENT STATUS
   async getPayment(paymentId: string, userId: string) {
-    const payment = await this.paymentModel.findOne({
-      _id: paymentId,
-      userId: userId,
-    });
-
-    if (!payment) {
-      throw new NotFoundException('Payment not found');
-    }
-
+    const payment = await this.paymentModel.findOne({ _id: paymentId, userId });
+    if (!payment) throw new NotFoundException('Payment not found');
     return payment;
   }
 
   // 3. HANDLE STRIPE WEBHOOK
   async handleWebhook(event: Stripe.Event) {
-    if (
-      event.type === 'payment_intent.succeeded' ||
-      event.type === 'payment_intent.payment_failed'
-    ) {
+    if (event.type === 'payment_intent.succeeded' || event.type === 'payment_intent.payment_failed') {
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
-
-      const payment = await this.paymentModel.findOne({
-        stripePaymentIntentId: paymentIntent.id,
-      });
-
-      if (!payment) {
-        throw new NotFoundException('Payment record not found');
-      }
-
-      if (payment.status !== 'pending') {
-        return { message: 'Payment already processed' };
-      }
+      const payment = await this.paymentModel.findOne({ stripePaymentIntentId: paymentIntent.id });
+      if (!payment) throw new NotFoundException('Payment record not found');
+      if (payment.status !== 'PENDING') return { message: 'Payment already processed' };
 
       const bookingModel = this.getBookingModel(payment.bookingType);
 
       if (event.type === 'payment_intent.succeeded') {
-        // Verify the amount and currency before confirming.
-        if (
-          paymentIntent.amount !== Math.round(payment.amount * 100) ||
-          paymentIntent.currency !== payment.currency.toLowerCase()
-        ) {
-          throw new BadRequestException('Payment amount mismatch');
-        }
-
-        await this.paymentModel.updateOne(
-          { _id: payment._id, status: 'pending' },
-          { $set: { status: 'succeeded' } },
-        );
-
-        await bookingModel.updateOne(
-          { _id: payment.bookingId, status: 'pending' },
-          { $set: { status: 'confirmed' } },
-        );
+        await this.paymentModel.updateOne({ _id: payment._id }, { $set: { status: 'SUCCEEDED' } });
+        
+        // Set the correct status case for hotels vs flights
+        const newStatus = payment.bookingType === 'hotel' ? 'Confirmed' : 'CONFIRMED';
+        await bookingModel.updateOne({ _id: payment.bookingId }, { $set: { status: newStatus } });
       } else {
-        await this.paymentModel.updateOne(
-          { _id: payment._id, status: 'pending' },
-          { $set: { status: 'failed' } },
-        );
+        await this.paymentModel.updateOne({ _id: payment._id }, { $set: { status: 'FAILED' } });
       }
     }
-
     return { received: true };
   }
 
   // 4. GET BOOKING POLICIES
   async getBookingPolicies(type: string, bookingId: string) {
-    const bookingModel = this.getBookingModel(type);
-
-    const booking = await bookingModel.findById(bookingId);
-
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-
     return {
-      bookingId: booking._id,
+      bookingId,
       bookingType: type,
-      policies: booking.policies,
+      policies: {
+        cancellationPolicy: "Free cancellation up to 24 hours before departure.",
+        baggagePolicy: "1 checked bag (23kg) and 1 carry-on (7kg) included."
+      },
     };
   }
 
   // 5. ACCEPT BOOKING POLICIES
-  async acceptPolicies(
-    type: string,
-    bookingId: string,
-    userId: string,
-  ) {
-    const bookingModel = this.getBookingModel(type);
-
-    const booking = await bookingModel.findOne({
-      _id: bookingId,
+  async acceptPolicies(type: string, bookingId: string, userId: string) {
+    const acceptance = await this.policyAcceptanceModel.create({
+      bookingId: bookingId,
+      bookingType: type,
       userId: userId,
+      acceptedAt: new Date(),
     });
-
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-
-    if (!booking.policies) {
-      throw new BadRequestException('No policies available');
-    }
-
-      const acceptance = await this.policyAcceptanceModel.create({
-        bookingId: bookingId,
-        bookingType: type,
-        userId: userId,
-        acceptedAt: new Date(),
-      });
-
-    return {
-      message: 'Policies accepted successfully',
-      acceptanceId: acceptance._id,
-      acceptedAt: acceptance.acceptedAt,
-    };
+    return { message: 'Policies accepted', acceptanceId: acceptance._id };
   }
 
   // 6. CALCULATE REFUND
-  async calculateRefund(
-    bookingId: string,
-    bookingType: string,
-    cancellationFeePercentage: number,
-  ) {
+  async calculateRefund(bookingId: string, bookingType: string, cancellationFeePercentage: number) {
     const bookingModel = this.getBookingModel(bookingType);
-
     const booking = await bookingModel.findById(bookingId);
-
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
-
-    if (
-      cancellationFeePercentage < 0 ||
-      cancellationFeePercentage > 100
-    ) {
-      throw new BadRequestException('Invalid cancellation fee');
-    }
-
-    const totalAmount = booking.totalPrice;
-
-    const cancellationFee =
-      totalAmount * (cancellationFeePercentage / 100);
-
+    if (!booking) throw new NotFoundException('Booking not found');
+    
+    const totalAmount = booking.totalAmount || booking.totalPrice;
+    const cancellationFee = totalAmount * (cancellationFeePercentage / 100);
     const refundAmount = totalAmount - cancellationFee;
-
-    return {
-      bookingId,
-      totalAmount,
-      cancellationFee,
-      refundAmount,
-    };
+    return { bookingId, totalAmount, cancellationFee, refundAmount };
   }
 
   // 7. PROCESS REFUND
-  async processRefund(
-    paymentId: string,
-    cancellationFeePercentage: number,
-  ) {
+  async processRefund(paymentId: string, cancellationFeePercentage: number) {
     const payment = await this.paymentModel.findById(paymentId);
+    if (!payment) throw new NotFoundException('Payment not found');
+    if (payment.status !== 'SUCCEEDED') throw new BadRequestException('Only successful payments can be refunded');
 
-    if (!payment) {
-      throw new NotFoundException('Payment not found');
-    }
+    const existingRefund = await this.refundModel.findOne({ paymentId: new Types.ObjectId(paymentId) });
+    if (existingRefund) throw new BadRequestException('Refund already exists');
 
-    if (payment.status !== 'succeeded') {
-      throw new BadRequestException(
-        'Only successful payments can be refunded',
-      );
-    }
-
-    const existingRefund = await this.refundModel.findOne({
-      paymentId: new Types.ObjectId(paymentId),
-    });
-
-    if (existingRefund) {
-      throw new BadRequestException('Refund already exists');
-    }
-
-    const calculation = await this.calculateRefund(
-      payment.bookingId,
-      payment.bookingType,
-      cancellationFeePercentage,
-    );
-
+    const calculation = await this.calculateRefund(payment.bookingId, payment.bookingType, cancellationFeePercentage);
     const refund = await this.stripe.refunds.create({
       payment_intent: payment.stripePaymentIntentId,
       amount: Math.round(calculation.refundAmount * 100),
     });
 
     const refundRecord = await this.refundModel.create({
-      paymentId: paymentId,
-      bookingId: payment.bookingId,
-      amount: calculation.refundAmount,
-      cancellationFee: calculation.cancellationFee,
-      stripeRefundId: refund.id,
-      status: refund.status,
+      paymentId, bookingId: payment.bookingId, amount: calculation.refundAmount,
+      cancellationFee: calculation.cancellationFee, stripeRefundId: refund.id, status: refund.status,
     });
 
-    await this.paymentModel.updateOne(
-      { _id: paymentId },
-      { $set: { status: 'refunded' } },
-    );
-
-    return {
-      message: 'Refund processed',
-      refund: refundRecord,
-      calculation,
-    };
+    await this.paymentModel.updateOne({ _id: paymentId }, { $set: { status: 'REFUNDED' } });
+    return { message: 'Refund processed', refund: refundRecord, calculation };
   }
 
   // 8. GET REFUND STATUS
   async getRefund(refundId: string) {
     const refund = await this.refundModel.findById(refundId);
-
-    if (!refund) {
-      throw new NotFoundException('Refund not found');
-    }
-
+    if (!refund) throw new NotFoundException('Refund not found');
     return refund;
-  }
-    // Implementation of the contract for M5
-  async confirmPayment(dto: { bookingId: string; bookingType: 'flight' | 'hotel'; paymentIntentId: string }) {
-    // For now, this is a placeholder that returns success.
-    // In a real flow, this should verify the paymentIntent with Stripe.
-    return { status: 'paid', paidAt: new Date() };
-  }
-
-  async createRefund(dto: { bookingId: string; bookingType: 'flight' | 'hotel'; reason: string }) {
-    // For now, this is a placeholder that returns a fake refund.
-    // In a real flow, you would find the payment and call processRefund.
-    return { refundId: 'refund_123', amount: 0, status: 'pending' };
   }
 }

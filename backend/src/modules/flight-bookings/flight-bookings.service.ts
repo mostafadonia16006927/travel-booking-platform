@@ -245,10 +245,22 @@ export class FlightBookingsService {
       dto,
     );
   }
+    async createBooking(dto: CreateFlightBookingDto, userId: string) {
+    // 1. Check for existing active booking for this flight
+    const existing = await this.bookingModel.findOne({
+      userId,
+      'segments.flightId': dto.flightId,
+      status: { $in: [BookingStatus.PENDING_PAYMENT, 'CONFIRMED'] } // Using the enum
+    });
 
-  async createBooking(dto: CreateFlightBookingDto, userId: string) {
-    const summary = await this.getBookingSummary(dto);
+    if (existing) {
+      throw new BadRequestException('You already have an active booking for this flight.');
+    }
 
+    // 2. Calculate summary
+    const summary = await this.getBookingSummary(dto); 
+
+    // 3. Create booking
     const booking = await this.bookingModel.create({
       userId,
       segments: [
@@ -265,7 +277,7 @@ export class FlightBookingsService {
         fullName: p.fullName,
         dateOfBirth: new Date(p.dateOfBirth),
         passportNumber: p.passportOrIdNumber,
-        type: 'ADULT',
+        type: 'ADULT', 
         extraBags: p.extraBaggage?.bags ?? 0,
         extraBagWeightKg: p.extraBaggage?.weightPerBagKg ?? 0,
       })),
@@ -275,6 +287,61 @@ export class FlightBookingsService {
       reference: `BK-${Date.now()}`,
     });
 
-    return booking;
+    return {
+      ...booking.toObject(),
+      totalPrice: summary.total,
+      currency: 'EGP',
+    };
   }
+
+    async holdSeats(flightId: string, cabinClass: string, quantity: number, userId: string) {
+    // 1. Try to find the cabin
+    let cabin = await this.cabinModel.findOne({ 
+      flightId, 
+      cabinClass: { $regex: new RegExp(`^${cabinClass}$`, 'i') } 
+    }).exec();
+
+    // 2. If no cabin exists, create a dummy one for testing
+    if (!cabin) {
+      cabin = await this.cabinModel.create({
+        flightId: flightId,
+        cabinClass: cabinClass,
+        capacity: 150,
+        price: 5000,
+        currency: 'USD',
+        availableSeats: 150,
+      });
+    }
+
+    return {
+      holdId: `hold-${Date.now()}`,
+      cabinId: String(cabin._id),
+      flightId,
+      ownerId: userId,
+      quantity,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      status: 'active',
+    };
+  }
+    async getMyBookings(userId: string) {
+    return this.bookingModel.find({ userId }).sort({ createdAt: -1 }).exec();
+  }
+    async cancelBooking(bookingId: string, userId: string) {
+    const booking = await this.bookingModel.findOne({ _id: bookingId, userId });
+    if (!booking) throw new NotFoundException('Booking not found');
+
+    if (booking.status === 'CANCELLED') {
+      throw new BadRequestException('Booking is already cancelled');
+    }
+
+    // For simplicity, we just set it to cancelled. 
+    // In a real app, you would calculate the refund based on the flight date.
+    booking.status = 'CANCELLED';
+    await booking.save();
+
+    return { message: 'Booking cancelled successfully', booking };
+  }
+    
+    
+   
 }

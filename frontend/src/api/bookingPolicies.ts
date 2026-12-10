@@ -1,7 +1,7 @@
-import api from "./axios";
+import { api } from "./axios";
 
 export const getPolicies = (bookingId: string) =>
-  api.get(`/bookings/flight/${bookingId}/policies`).then((r) => r.data);
+  api.get(`/payments/bookings/flight/${bookingId}/policies`).then((r) => r.data);
 
 export const acceptPolicies = (bookingId: string) =>
-  api.post(`/bookings/flight/${bookingId}/accept-policies`).then((r) => r.data);
+  api.post(`/payments/bookings/flight/${bookingId}/accept-policies`).then((r) => r.data);
