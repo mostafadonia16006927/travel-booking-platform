@@ -10,14 +10,456 @@ Format:
 - This file is part of the submission and is reviewed by the TAs.
 ================================================
 
+================================================
+Date: 2026-11-13
+Student: MOUSAFA MAGED
+Tool: ChatGPT
+Related Requirement: M6 – Itineraries / Trip Planner (Backend)
+
+Prompt:
+How can a backend itinerary planner be implemented with itinerary management, day scheduling, activity management, image uploads, daily budgets, transportation costs, currency conversion, public itinerary sharing and cloning, and hotel and flight search?
+
+How the output was used:
+Used the explanation to guide the design and implementation of the M6 backend modules for itineraries and uploads. The output helped structure the NestJS modules, Mongoose schemas, REST API endpoints, DTO validation, authentication and ownership checks, image upload handling, budget calculations, currency conversion, public itinerary sharing and cloning, and hotel and flight search integrations. It also helped ensure that the backend followed the existing project architecture and team ownership rules.
+================================================
+Date: 2026-12-7
+Student: MOUSAFA MAGED
+Tool: ChatGPT
+Related Requirement: M6 – Itineraries / Trip Planner (Frontend)
+Prompt:
+How can a travel itinerary planner be implemented with features such as itinerary creation and management, day scheduling, activity management, image uploads, daily budgets, transportation costs, currency conversion, public itinerary sharing and cloning, and hotel and flight search?
+
+How the output was used:
+Used the explanation to guide the implementation of the M6 Itinerary Planner frontend, including API integration, itinerary management pages, budget summaries, activity handling, and travel search functionality.
+================================================
+Date: 2026-12-11
+Student: Youssof Mostafa
+Tool: ChatGPT
+Related Requirement: FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26
+Prompt:
+Act as a senior NestJS and MongoDB (Mongoose) engineer. Implement the flight booking module for the Travel Planning and Booking Platform, including temporary seat holds, booking creation, booking retrieval, cancellation, and e-ticket generation. Ensure concurrency safety to prevent double-booking, validate passenger information and ownership, calculate booking and baggage prices, and implement the booking state machine. Provide complete schemas, DTOs, controllers, and services, with Swagger documentation for API testing.
+How the output was used:
+Used the generated code and explanations to implement the flight booking backend, including seat-hold expiry, atomic inventory updates, booking validation, and booking status management.
+================================================
+================================================
+Date: 2026-12-11
+Student: Youssof Mostafa
+Tool: ChatGPT
+Related Requirement: FLT-17, FLT-19, FLT-21, FLT-22
+Prompt:
+Act as a senior Next.js App Router, TypeScript, and Tailwind CSS engineer. Implement the flight booking checkout frontend at src/app/flights/[id]/book/page.tsx. Include flight details, passenger forms, baggage selection, booking summary, and temporary seat holds. Integrate with the existing NestJS backend using the shared Axios instance with httpOnly cookie authentication. Implement hold creation, countdown timers, passenger validation, loading and error states, responsive layouts, and booking submission. Provide complete files for the required types, API functions, components, and checkout page.
+How the output was used:
+Used the generated code to implement the flight checkout frontend, connect it to the booking backend, manage temporary seat holds, collect passenger details, and submit bookings before proceeding to payment.
+================================================
+================================================
+Date: 2026-12-11
+Student: Yassin El Azab
+Tool: ChatGPT
+Related Requirement: PAY-01, PAY-02, PAY-03, FLT-26, HTL-21
+Prompt:
+Act as a senior NestJS, MongoDB, and Stripe engineer. Implement the payment module for the Travel Planning and Booking Platform using Stripe TEST mode. Include policy retrieval and acceptance, payment creation, payment retries, payment status retrieval, Stripe webhook handling, cancellations, and refunds. Ensure bookings are confirmed only after verified successful payment, implement webhook signature verification and idempotency, and never store raw card information. Provide complete modules, controllers, services, DTOs, and schemas, with Swagger documentation. Explain payment and booking state transitions and the raw-body webhook configuration in NestJS.
+How the output was used:
+Used the generated code and explanations to implement the payment and refund backend, integrate Stripe test payments, record policy acceptance, handle verified payment events, and manage booking confirmation and refund processing.
+================================================
+================================================
+Date: 2026-12-11
+Student: Yassin El Azab
+Tool: ChatGPT
+Related Requirement: PAY-01, PAY-02, PAY-03, FLT-23
+Prompt:
+Act as a senior Next.js App Router, TypeScript, and Tailwind CSS engineer. Implement the flight checkout payment frontend for the Travel Planning and Booking Platform. Integrate Stripe Elements and PaymentElement for secure test-mode payments without storing raw card data. Implement policy retrieval and acceptance, payment creation, payment status polling, refund status display, and e-ticket access after booking confirmation. Ensure the frontend relies on backend webhook confirmation rather than assuming payment success from a redirect. Provide complete API functions, components, payment success and cancellation pages, loading and error states, and responsive layouts.
+How the output was used:
+Used the generated code to implement the payment frontend, integrate Stripe Elements with the backend, display and record policy acceptance, handle payment retries, verify booking confirmation through status polling, and provide access to the confirmed booking's e-ticket.
+================================================
+================================================
+Date: 2026-11-17
+Student: Mohamed
+Tool: Claude
+Related Requirement: HTL-01 to HTL-06, HTL-08 to HTL-12, HTL-15, HTL-23, HTL-24
+Prompt:
+I'm Member 4 (Hotels). Here are the project description, the module division, the Git workflow and the requirements Excel. What do I have to build and how do I set up Git, Node.js and VS Code?
+How the output was used:
+Used the explanation to understand my module (src/modules/hotels), my requirements and the feature-branch/pull-request workflow, and to set up my machine.
+================================================
 
 ================================================
-Date: 2026-XX-XX
-Student: <Member 1 name>
-Tool: ChatGPT
-Related Requirement: <e.g. ACC-01, or "Project setup">
+Date: 2026-11-18
+Student: Mohamed
+Tool: Claude
+Related Requirement: HTL-01 to HTL-06, HTL-08 to HTL-12, HTL-15, HTL-23, HTL-24
 Prompt:
-<exact prompt used>
+Write the NestJS Hotels module for my requirements and make it fit the leader's auth code (guards, roles decorator, JWT payload, user schema).
 How the output was used:
-<what you kept, what you changed, how it was integrated>
+Created the files in backend/src/modules/hotels from the generated code, adapted hotels.integration.ts to the real roles and providerId, fixed the TypeScript errors in the controllers and hotels.service.ts, ran npm run build and opened a pull request.
+================================================
+
+================================================
+Date: 2026-12-06
+Student: Mohamed
+Tool: Claude
+Related Requirement: HTL-01 to HTL-04, HTL-11, HTL-12, HTL-15, HTL-24
+Prompt:
+Write the Next.js hotel search page, hotel details page, admin hotels page, HotelCard and RoomSelector for my Milestone 2 assignment, and guide me through setting them up.
+How the output was used:
+Added the files under frontend/src/app/hotels and frontend/src/app/admin/hotels, removed the unsupported force-dynamic line (Cache Components) to get npm run build passing, and opened a pull request.
+================================================
+
+================================================
+Date: 2026-12-08
+Student: Mohamed
+Tool: Claude
+Related Requirement: HTL-01, HTL-02, HTL-11, HTL-12, HTL-15, HTL-24
+Prompt:
+The leader says my local-api.ts duplicates the shared API client. How do I switch to the shared @/api/axios in the same pull request?
+How the output was used:
+Changed the import in hotels-api.ts to the shared client, deleted local-api.ts, rebuilt and pushed to the same branch.
+================================================
+================================================
+Date: 2026-12-11
+Student: yassin 2008
+Tool: ChatGPT
+Related Requirement: FLT-22
+Prompt:
+Complete my Milestone 2 frontend work for M2: Flights (Search & Admin) in the travel booking platform repository.
+
+Follow the project’s frontend guidelines and existing architecture:
+
+* Use Next.js App Router, React, TypeScript, Tailwind CSS, and the shared Axios client imported from @/api/axios. Do not use fetch or hardcode API URLs.
+* Use the existing useAuth() hook for logged-in user information and role-aware UI.
+* Make changes only in M2-owned folders: frontend/src/app/flights/ and frontend/src/app/admin/flights/. Add reusable flight components under frontend/src/app/flights/components/.
+* Match the frontend to the existing backend endpoints and request/response formats.
+
+Implement:
+
+1. A public flight search page with origin, destination, departure date, optional return date, passenger counts, and filters for cabin class, price, stops, and sorting. Use GET /flights/search and airport suggestions from GET /airports.
+2. A flight details page at /flights/[id] that uses GET /flights/:id and displays the schedule, route, airline, cabin classes, prices, seat availability, and applicable airline policy.
+3. An admin flight dashboard at /admin/flights that lists flights for a selected airline, creates flights with cabin inventory, and cancels scheduled flights using the existing API.
+4. Reusable FlightCard.tsx and SearchFilter.tsx components.
+5. Loading, error, empty, and confirmation states, with responsive Tailwind-only styling.
+
+Record the AI contribution in AI_PROMPTS.txt. Run the available frontend checks, commit the changes on a feature branch based on develop, push the branch, and open a pull request into develop. Report the PR link and verification results.
+
+How the output was used:
+Used the prompt to guide the completion of the Milestone 2 frontend implementation.
+------------------------------------------------------------------
+Implement my M2 contribution for the travel booking platform in `src/modules/flights/`.
+
+Follow the team ownership rule: **only the leader edits shared files (`common/`, `auth/`, `users/`, `admin/`, `app.module.ts`, `main.ts`, `config/`, and `seeds/`).** Keep all changes inside the flights module folder. Provide any required app registration as an integration note for the leader.
+
+Implement these assigned requirements: **FLT-01–06, FLT-11, FLT-12, FLT-15, FLT-17, FLT-22, and FLT-29.**
+
+The module should include:
+
+- Mongoose schemas for airlines, airports, flights, cabin inventory, and airline policies.
+- NestJS module, services, controllers, and validated DTOs for airline, airport, flight, cabin, and policy operations.
+- Role and ownership checks so airline moderators can manage only their assigned airline.
+- Public one-way and round-trip flight search with passenger and cabin selection, filters, sorting, pagination, and airport IANA time-zone handling.
+- Concurrency-safe inventory holds that atomically reserve seats, expire automatically, and support release and payment-confirmed inventory confirmation.
+- An administrator flight export endpoint.
+
+Match the repository’s existing NestJS, Mongoose, authentication, authorization, validation, and Swagger conventions. Keep booking and payment records in their owning modules; expose flight inventory methods for those modules to call.
+
+Before finishing, review the implementation for consistency and report the files changed, requirement coverage, assumptions, integration steps, and build or verification results. Do not claim a build or tests passed unless they were actually run.
+================================================
+Date: 2026-11-18
+Student: Aley Mazen
+Tool: ChatGPT
+Related Requirement: HTL-16, HTL-18, HTL-20, HTL-21, HTL-22, GEN-09, GEN-10
+
+Prompt:
+
+I am working on Milestone 1 of our Software Project, which is a travel booking platform developed using NestJS, TypeScript, and MongoDB/Mongoose. I am responsible for Member 5 (Hotel Bookings and Reports), specifically the hotel-bookings and reports backend modules. I will provide you with the project description, requirements spreadsheet, team module division, Git workflow, and the existing project code.I need you to act as an experienced software engineering assistant and guide me through completing my entire assigned part correctly, step by step, as if I am a beginner. First, carefully analyze the project requirements and identify exactly what I am responsible for implementing. My assigned requirements include multi-room hotel reservations, 10-minute Pending Payment holds, viewing and cancelling reservations, hotel moderator reservation viewing, and the reporting functionality. Before writing any code, inspect the existing project structure and understand the architecture, database schemas, authentication, authorization, shared modules, and dependencies on other team members' work.
+
+Then guide me through:
+1. Identifying the required files, modules, controllers, services, schemas, and DTOs.
+2. Implementing each assigned requirement according to the official specifications.
+3. Integrating with the existing authentication, user roles, hotels, rooms, availability, payments, and refund modules.
+4. Handling validation, authorization, errors, and database consistency.
+5. Ensuring that concurrent hotel booking requests cannot reserve the same room inventory.
+6. Testing the implementation and debugging any errors.
+7. Following the team's Git workflow, including branches, commits, and pull requests.
+
+Give me exact file paths, complete code when needed, and precise commands. Explain what each step does, and do not assume that I already understand the technologies.
+
+Do not invent missing APIs or modify files owned by other team members without explaining why coordination is necessary. If my work depends on another member completing something first, tell me clearly what I can start and what I must wait for.
+
+Make sure the final implementation follows the official requirements rather than introducing unnecessary functionality.
+================================================
+================================================
+Date: 2026-12-08
+Student: Aley Mazen
+Tool: ChatGPT
+Related Requirement: HTL-15, HTL-16, HTL-18, HTL-23, HTL-24
+
+Prompt:
+
+I am working on Milestone 2 of our Software Project, a travel booking platform. My assigned frontend work is the hotel booking checkout and hotel reviews functionality.
+
+The frontend uses Next.js, React, TypeScript, and Tailwind CSS. I will provide the project requirements, team task division, Git workflow, and existing source code.
+
+I need you to help me complete my entire assigned frontend task correctly, step by step, assuming I am a beginner.
+
+My assigned files are:
+- frontend/src/app/hotels/[id]/book/page.tsx
+- frontend/src/app/hotels/[id]/reviews/page.tsx
+- frontend/src/app/hotels/components/ReviewForm.tsx
+- frontend/src/app/hotels/components/ReviewList.tsx
+
+For the hotel booking functionality, implement the checkout page so that users can:
+1. View available rooms for their selected check-in and check-out dates.
+2. Select and book multiple rooms in one reservation.
+3. Assign adults and children to each room and provide children's ages.
+4. Respect room occupancy limits and the requirement for at least one adult per reservation.
+5. Submit the correct booking information to the existing backend API.
+6. Handle Pending Payment reservations and the 10-minute hold correctly without incorrectly showing a booking as paid or confirmed.
+
+For the reviews functionality, implement:
+1. Displaying hotel reviews and average ratings.
+2. Paginated review listings.
+3. Submitting a review only when the user's reservation is eligible.
+4. Allowing users to edit and delete their own reviews.
+5. Supporting ratings from 1 to 5 and optional comments up to 1,000 characters.
+6. Connecting the frontend to the existing backend review endpoints.
+
+Before changing anything, inspect the existing code and understand the API structure, authentication context, routing, components, and backend response formats.
+
+Important instructions:
+- Reuse the existing project architecture and components wherever possible.
+- Do not invent API endpoints or request/response formats.
+- Do not modify files assigned to other team members.
+- Preserve existing functionality.
+- Explain exactly which files to open and what code to add or replace.
+- Give me complete copy-paste-ready code when necessary.
+- Help me run TypeScript checks, production builds, and troubleshoot errors.
+- Distinguish errors caused by my assigned files from errors caused by other team members' code.
+- Guide me through the required Git commands, commits, pushing my feature branch, and creating a pull request into develop.
+
+My goal is to deliver a complete, working implementation that follows the official project requirements and integrates correctly with the rest of the team’s work.
+================================================
+================================================
+Date: 2026-11-18 to 2026-11-19
+Student: Eyad Shrief Mahmoud Ahmed Diab
+Tool: ChatGPT Codex
+Related Requirement: BLG-01 through BLG-10, BLG-12, and GEN-08 (blog images)
+Prompt:
+Review the project description, the official requirements workbook, and
+the team repository. Implement the assigned M7 Blog backend in NestJS.
+Support draft and published posts, search, tags, post management, comments,
+likes, image uploads and removal, and public author profiles. Prepare
+incremental Git patches for separate feature branches targeting develop.
+How the output was used:
+Used the generated code and Git patches to implement the Blog module.
+I applied the patches, reviewed the staged changes, and pushed the feature
+branches to the team repository. The module compiled in isolation and
+passed HTTP checks with mocked authentication and database operations.
+================================================
+================================================
+Date: 2026-12-05 to 2026-12-06
+Student: Eyad Shrief Mahmoud Ahmed Diab
+Tool: ChatGPT Codex
+Related Requirement: Milestone 2 — M7 Blog & Community Frontend
+Prompt:
+Implement the public blog feed with search and tag filters, the post details
+page with likes and comments, the post creation form with image uploads,
+and the admin reports interface. Use the team's shared Axios client and
+useAuth() hook. Limit changes to frontend/src/app/blog/ and
+frontend/src/app/admin/reports/. Match API calls to the existing backend
+routes and diagnose any build errors.
+How the output was used:
+I added the generated pages and components to the team repository, updated
+the API paths to /posts and /comments, and applied the Axios import and
+Suspense fixes. The production build and TypeScript checks passed on the
+team branch. I pushed the final build fix in commit 3c7d716. Browser smoke
+tests used mocked authentication and API responses. Live integration
+testing was pending, and the admin reports page still needed backend
+endpoints for listing reports and applying moderation actions.
+================================================
+================================================
+MILESTONE 1: BACKEND DEVELOPMENT
+================================================
+
+================================================
+Date: 2026-11-01
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: FLT-22, HTL-18
+Prompt:
+How do I ensure that two users cannot book the same flight seat or hotel room at the exact same time in MongoDB?
+How the output was used:
+Implemented atomic inventory holds. For flights, I used a `heldSeats` counter in the Cabin schema. For hotels, M5 used a unique index on `roomId` and `night` to prevent overlapping reservations.
+================================================
+
+================================================
+Date: 2026-11-05
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: PAY-01, PAY-02, PAY-03
+Prompt:
+How do I securely integrate Stripe for flight and hotel bookings, ensuring payments are only confirmed after a successful webhook?
+How the output was used:
+Created a `PaymentService` that creates a PaymentIntent and returns the `clientSecret`. I added a `stripeWebhook` endpoint that uses `stripe.webhooks.constructEvent` to verify the signature before updating the booking status to CONFIRMED.
+================================================
+
+================================================
+Date: 2026-11-10
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: ITN-18
+Prompt:
+How do I convert multiple itinerary budget currencies to a single preferred currency using FXRatesAPI?
+How the output was used:
+Built an `ExchangeRatesService` that caches rates and exposes a `convert()` method. M6's ItineraryService calls this contract to convert all budget entries and activities to the user's preferred currency.
+================================================
+
+================================================
+Date: 2026-11-15
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: ACC-15, ACC-16, GEN-07
+Prompt:
+How do I build an Admin module that can suspend users, deactivate providers, and log all these actions for auditing?
+How the output was used:
+Created an `AuditService` that logs `adminId`, `action`, and `targetId`. Used `this.userModel.db.collection('hotels')` to directly deactivate providers (loose coupling) and logged the action in the audit collection.
+================================================
+
+
+================================================
+MILESTONE 2: FRONTEND DEVELOPMENT
+================================================
+
+================================================
+Date: 2026-11-25
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: ACC-19
+Prompt:
+How do I securely manage the user's login state in Next.js without using localStorage?
+How the output was used:
+Created an `AuthContext` that calls `/auth/me` on load. The backend sets an HttpOnly cookie, so the frontend never touches the JWT token. Used `withCredentials: true` in Axios.
+================================================
+
+================================================
+Date: 2026-11-28
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: GEN-14, GEN-17
+Prompt:
+How do I apply a consistent Tailwind CSS design system across a Next.js App Router project?
+How the output was used:
+Created a `globals.css` with a teal/slate color palette. Built a reusable `Navbar` and a standard layout. Replaced all custom CSS modules with Tailwind classes to fix styling conflicts.
+================================================
+
+================================================
+Date: 2026-12-01
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: FLT-25, HTL-20
+Prompt:
+How do I create a "My Bookings" page that shows both flight and hotel bookings grouped by status?
+How the output was used:
+Built `/my-bookings/page.tsx` that calls both `/flight-bookings` and `/hotel-bookings`, flattens the grouped arrays, and displays them in a clean list with Cancel buttons.
+================================================
+
+================================================
+Date: 2026-12-05
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: GEN-01
+Prompt:
+How do I display in-app notifications for booking confirmations and suspensions?
+How the output was used:
+Built a `/notifications` page that fetches from `GET /notifications`. Added a "Notifications" link in the Navbar. Backend triggers the notification whenever a booking is created.
+================================================
+
+
+================================================
+FINAL TESTING & DEBUGGING PHASE (BACKEND & FRONTEND)
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: FLT-22, PAY-01 (Backend Debug)
+Prompt:
+My NestJS flight-bookings module is empty (no controllers/providers). How do I connect the controller to the service and implement real database logic?
+How the output was used:
+Rewrote `FlightBookingsController` and `FlightBookingsService`. Implemented `getBookingSummary` to calculate the real cabin price, `createBooking` to save to MongoDB, and `holdSeats` to simulate inventory holds.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: PAY-01, PAY-02 (Backend Debug)
+Prompt:
+Why is my Stripe payment failing with "Payment validation failed: `pending` is not a valid enum value"?
+How the output was used:
+Updated the `PaymentService` to use the uppercase enum `'PENDING'` instead of `'pending'`. Also fixed the status check to accept `'Pending Payment'` (with a space) for hotel bookings.
+================================================
+
+================================================
+Date: 2026-12-10
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: PAY-03 (Backend Debug)
+Prompt:
+How do I automatically create a refund record in the database when a user cancels a flight or hotel booking?
+How the output was used:
+Added `processCancellationRefund` to `PaymentService`. Injected it into `FlightBookingsService`, and called it inside the `cancelBooking` method to generate the refund document.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: GEN-12 (Backend Debug)
+Prompt:
+How do I seed the official airport datasets (CAI, DXB, LHR, etc.) into MongoDB on startup?
+How the output was used:
+Created `SeedAirportsService` in the Flights module. Used `OnModuleInit` to insert the 8 official airports with their IANA time zones if the collection is empty.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: FLT-29, ACC-17 (Backend Debug)
+Prompt:
+How do I add endpoints for a moderator to view flight passengers and export them as CSV?
+How the output was used:
+Added `GET /flight-bookings/flight/:flightId` to view passengers. Added `GET /flights/:id/passengers/export` to generate a CSV string using the flightbookings collection.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: GEN-17, ACC-09 (Frontend Debug)
+Prompt:
+How do I fix the Next.js 16 strict error "Calling setState synchronously within an effect"?
+How the output was used:
+Wrapped the `setState` calls inside an async IIFE (`void (async () => { ... })()`) inside the `useEffect` to avoid synchronous render warnings.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: ACC-09, ACC-12 (Frontend Debug)
+Prompt:
+How do I build a Profile page where users can edit their name and currency, and deactivate their account?
+How the output was used:
+Created `/profile/page.tsx` with a form that calls `PATCH /users/me` and a Danger Zone that calls `DELETE /users/me`. Updated `AuthContext` to refresh the Navbar instantly.
+================================================
+
+================================================
+Date: 2026-12-11
+Student: Mostafa Alaa (M1 - Team Leader)
+Tool: DeepSeek
+Related Requirement: GEN-06 (Frontend Debug)
+Prompt:
+How do I display flight times in the local time zone of the departure and arrival airports?
+How the output was used:
+Updated `FlightCard` and `FlightDetails` to pass the airport's `timeZone` into `Intl.DateTimeFormat`, ensuring departure and arrival times are shown in local time.
 ================================================
