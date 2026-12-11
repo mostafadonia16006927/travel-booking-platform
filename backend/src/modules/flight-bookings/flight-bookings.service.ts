@@ -272,30 +272,47 @@ export class FlightBookingsService {
     return this.bookingModel.find({ userId }).sort({ createdAt: -1 }).exec();
   }
 
-  async cancelBooking(bookingId: string, userId: string) {
-    const booking = await this.bookingModel.findOne({ _id: bookingId, userId });
-    if (!booking) throw new NotFoundException('Booking not found');
-    if (booking.status === 'CANCELLED') throw new BadRequestException('Booking is already cancelled');
 
-    // 1. Calculate refund amount
+  async cancelBooking(bookingId: string, userId: string) {
+    const booking = await this.bookingModel.findOne({
+      _id: bookingId,
+      userId,
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    if (booking.status === 'CANCELLED') {
+      throw new BadRequestException('Booking is already cancelled');
+    }
+
     const refundAmount = booking.totalAmount || booking.totalPrice || 0;
 
-    // 2. Call the payment service to create the refund record
+    let refund = null;
+
     if (refundAmount > 0) {
-      await this.paymentService.processCancellationRefund(
-        bookingId, 
-        'flight', 
-        userId, 
-        refundAmount
+      refund = await this.paymentService.processCancellationRefund(
+        bookingId,
+        'flight',
+        userId,
+        refundAmount,
       );
     }
 
-    // 3. Update the booking status
     booking.status = 'CANCELLED';
     await booking.save();
 
-    return { message: 'Booking cancelled and refund processed successfully', booking };
+    return {
+      message: 'Flight booking cancelled successfully',
+      booking,
+      refund,
+      refundProcessed: !!refund,
+    };
   }
+
+
+
 
 
 

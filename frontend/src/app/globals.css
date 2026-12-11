@@ -10,6 +10,17 @@
   --color-border: #e2e8f0;
 }
 
+/* Aliases so pages that use var(--primary), var(--border), etc. work too */
+:root {
+  --primary: var(--color-primary);
+  --primary-hover: var(--color-primary-hover);
+  --background: var(--color-background);
+  --surface: var(--color-surface);
+  --text-main: var(--color-text-main);
+  --text-muted: var(--color-text-muted);
+  --border: var(--color-border);
+}
+
 body {
   background-color: var(--color-background);
   color: var(--color-text-main);

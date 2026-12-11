@@ -2,6 +2,8 @@
 
 import { type FormEvent, useState } from "react";
 import { api } from "@/api/axios";
+import { useDialog } from "@/context/DialogContext";
+import { useToast } from "@/context/ToastContext";
 import {
   blogError,
   commentsPath,
@@ -24,6 +26,8 @@ type Props = {
 };
 
 export default function CommentSection(props: Props) {
+  const { confirmDialog, promptDialog } = useDialog();
+  const { showToast } = useToast();
   const [body, setBody] = useState("");
   const [editing, setEditing] = useState<string>();
   const [editBody, setEditBody] = useState("");
@@ -69,8 +73,14 @@ export default function CommentSection(props: Props) {
     );
   }
 
-  function remove(id: string) {
-    if (busy || !window.confirm("Delete this comment?")) return;
+  async function remove(id: string) {
+    if (busy) return;
+    const ok = await confirmDialog("Delete this comment?", {
+      title: "Delete comment",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     void mutate(
       () => api.delete(`${commentsPath}/${encodeURIComponent(id)}`),
       () => {
@@ -79,22 +89,30 @@ export default function CommentSection(props: Props) {
       },
     );
   }
-    async function reportComment(id: string) {
-    const reason = window.prompt('Why are you reporting this comment?');
-    if (!reason?.trim()) return;
+
+  async function reportComment(id: string) {
+    const reason = await promptDialog("Why are you reporting this comment?", {
+      title: "Report comment",
+      confirmLabel: "Report",
+      placeholder: "Describe the problem…",
+    });
+    if (!reason) return;
     try {
-      await api.post('/reports', {
-        contentType: 'comment',
+      await api.post("/reports", {
+        contentType: "comment",
         contentId: id,
-        reason: reason.trim(),
+        reason,
       });
-      alert('Report submitted. Thank you.');
+      showToast("Report submitted. Thank you.", "success");
     } catch {
-      alert('Could not submit report. You may have already reported this comment.');
+      showToast(
+        "Could not submit report. You may have already reported this comment.",
+        "error",
+      );
     }
   }
 
-    return (
+  return (
     <section
       aria-labelledby="comments-heading"
       className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 sm:p-8"
@@ -172,14 +190,16 @@ export default function CommentSection(props: Props) {
                       >
                         Delete
                       </button>
-                      <button
-                        type="button"
-                        className="text-red-800 underline"
-                        onClick={() => reportComment(comment._id)}
-                      >
-                        Report
-                      </button>
                     </div>
+                  )}
+                  {props.canComment && !mine && (
+                    <button
+                      type="button"
+                      className="text-sm text-red-800 underline"
+                      onClick={() => reportComment(comment._id)}
+                    >
+                      Report
+                    </button>
                   )}
                 </>
               )}
@@ -221,6 +241,4 @@ export default function CommentSection(props: Props) {
       )}
     </section>
   );
-
-  
 }

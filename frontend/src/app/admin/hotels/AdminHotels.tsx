@@ -21,6 +21,7 @@ import type {
   PageMeta,
   RoomStatus,
 } from '../../hotels/lib/types';
+import { useDialog } from '@/context/DialogContext';
 
 type Notice = { kind: 'ok' | 'error'; text: string } | null;
 
@@ -89,6 +90,7 @@ export default function AdminHotels() {
   const [statuses, setStatuses] = useState<RoomStatus[] | null>(null);
 
   const [busy, setBusy] = useState(false);
+  const { confirmDialog } = useDialog();
 
   const fail = useCallback((err: unknown) => {
     const status = getErrorStatus(err);
@@ -215,7 +217,12 @@ export default function AdminHotels() {
   }
 
   async function handleDeleteRoom(room: AdminRoom) {
-    if (!window.confirm(`Delete room ${room.name}? This cannot be undone.`)) return;
+      const ok = await confirmDialog(`Delete room ${room.name}? This cannot be undone.`, {
+      title: 'Delete room',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     setNotice(null);
     setBusy(true);
     try {
@@ -234,7 +241,13 @@ export default function AdminHotels() {
     if (!hotelId || !aRoomId) return setNotice({ kind: 'error', text: 'Choose a room first.' });
     if (!aStart || !aEnd) return setNotice({ kind: 'error', text: 'Choose a start and an end date.' });
     if (aEnd <= aStart) return setNotice({ kind: 'error', text: 'The end date must be after the start date.' });
-    if (aAction !== 'ADD' && !window.confirm(`${ACTION_LABELS[aAction]}: ${aStart} to ${aEnd}. Continue?`)) return;
+    if (aAction !== 'ADD') {
+      const ok = await confirmDialog(`${ACTION_LABELS[aAction]}: ${aStart} to ${aEnd}. Continue?`, {
+        title: 'Change availability',
+        confirmLabel: 'Continue',
+      });
+      if (!ok) return;
+    }
     setNotice(null);
     setBusy(true);
     try {
