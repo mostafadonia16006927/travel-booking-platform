@@ -35,7 +35,7 @@ export default function Navbar() {
           </div>
 
           {/* Auth Buttons */}
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-4">
             {isLoading ? (
               <span className="text-sm text-slate-400">Loading...</span>
             ) : user ? (
@@ -50,6 +50,15 @@ export default function Navbar() {
                     Provider
                   </Link>
                 )}
+                
+                {/* NEW PROFILE LINK */}
+                <Link href="/profile" className="text-sm font-medium text-slate-600 hover:text-teal-600">
+                  Profile
+                </Link>
+                                <Link href="/notifications" className="text-sm font-medium text-slate-600 hover:text-teal-600">
+                  🔔 Notifications
+                </Link>
+
                 <span className="text-sm font-medium text-slate-900 hidden sm:block">
                   Hi, {user.name}
                 </span>

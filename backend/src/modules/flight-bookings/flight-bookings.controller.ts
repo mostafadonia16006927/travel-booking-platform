@@ -53,4 +53,10 @@ export class FlightBookingsController {
   ) {
     return this.flightBookingsService.createBooking(dto, user.sub);
   }
+
+    @Get('flight/:flightId')
+  @ApiOperation({ summary: 'FLT-29: View bookings for a specific flight (Moderator/Admin)' })
+  getBookingsForFlight(@Param('flightId') flightId: string) {
+    return this.flightBookingsService.getBookingsForFlight(flightId);
+  }
 }

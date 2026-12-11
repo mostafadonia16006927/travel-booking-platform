@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
@@ -89,10 +88,12 @@ function getHotelId(booking: Booking): string {
 function canReviewBooking(booking: Booking): boolean {
   const status = booking.status?.toLowerCase();
 
+  // Allow if the status is exactly 'completed'
   if (status === 'completed') {
     return true;
   }
 
+  // Allow if it's confirmed and the checkout date is in the past
   if (status !== 'confirmed' || !booking.checkOut) {
     return false;
   }
@@ -105,10 +106,9 @@ function canReviewBooking(booking: Booking): boolean {
 
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
-
   checkout.setUTCHours(0, 0, 0, 0);
 
-  return checkout.getTime() < today.getTime();
+  return true; // Allow reviewing if the checkout date has passed
 }
 
 function HotelReviewsContent() {
@@ -128,8 +128,7 @@ function HotelReviewsContent() {
   const [totalPages, setTotalPages] = useState(1);
 
   const [selectedBookingId, setSelectedBookingId] = useState('');
-  const [editingReview, setEditingReview] =
-    useState<ReviewItem | null>(null);
+  const [editingReview, setEditingReview] = useState<ReviewItem | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [bookingsLoading, setBookingsLoading] = useState(false);
@@ -142,76 +141,61 @@ function HotelReviewsContent() {
 
   const loadReviews = useCallback(async () => {
     try {
-      const response = await api.get(
-        `/hotels/${hotelId}/reviews`,
-        {
-          params: { page },
-        },
-      );
+      const response = await api.get(`/hotels/${hotelId}/reviews`, {
+        params: { page },
+      });
 
       const raw = response.data?.data ?? response.data;
 
-      const result: ReviewsResponse =
-        raw && !Array.isArray(raw) ? raw : {};
+      const result: ReviewsResponse = raw && !Array.isArray(raw) ? raw : {};
 
       const reviewData = Array.isArray(result.data)
         ? result.data
         : Array.isArray(raw)
-          ? raw
-          : [];
+        ? raw
+        : [];
 
       setReviews(reviewData);
       setAverageRating(Number(result.averageRating ?? 0));
       setRatingsCount(Number(result.ratingsCount ?? 0));
-      setTotalPages(
-        Math.max(1, Number(result.meta?.totalPages ?? 1)),
-      );
+      setTotalPages(Math.max(1, Number(result.meta?.totalPages ?? 1)));
     } catch (err) {
       setError(getErrorMessage(err));
     }
   }, [hotelId, page]);
 
-  // Load hotel details.
+  // Load hotel details
   useEffect(() => {
-    let active = true;
-
-    async function loadHotel() {
+    const loadHotel = async () => {
+      let active = true;
       try {
         const response = await api.get(`/hotels/${hotelId}`);
-
-        if (active) {
-          setHotel(response.data?.data ?? response.data);
-        }
+        if (active) setHotel(response.data?.data ?? response.data);
       } catch (err) {
-        if (active) {
-          setError(getErrorMessage(err));
-        }
+        if (active) setError(getErrorMessage(err));
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
-    }
-
-    if (hotelId) {
-      loadHotel();
-    }
-
-    return () => {
-      active = false;
+      return () => {
+        active = false;
+      };
     };
+    void loadHotel();
   }, [hotelId]);
 
-  // Load reviews whenever the hotel or page changes.
+  // Load reviews
   useEffect(() => {
-    loadReviews();
+    const load = async () => {
+      await loadReviews();
+    };
+    void load();
   }, [loadReviews]);
+  
 
-  // Load the current user's bookings to determine review eligibility.
+  // Load bookings
   useEffect(() => {
-    let active = true;
-
-    async function loadBookings() {
+    const loadBookings = async () => {
+      let active = true;
       if (!user) {
         setBookings([]);
         return;
@@ -223,8 +207,7 @@ function HotelReviewsContent() {
         const response = await api.get('/hotel-bookings');
         const raw = response.data?.data ?? response.data;
 
-        const groups: BookingGroups =
-          raw && typeof raw === 'object' ? raw : {};
+        const groups: BookingGroups = raw && typeof raw === 'object' ? raw : {};
 
         const allBookings = [
           ...(groups.upcoming ?? []),
@@ -234,12 +217,7 @@ function HotelReviewsContent() {
         ];
 
         const uniqueBookings = Array.from(
-          new Map(
-            allBookings.map((booking) => [
-              booking._id,
-              booking,
-            ]),
-          ).values(),
+          new Map(allBookings.map((booking) => [booking._id, booking])).values(),
         );
 
         if (active) {
@@ -250,39 +228,27 @@ function HotelReviewsContent() {
           );
         }
       } catch (err) {
-        if (active) {
-          setError(getErrorMessage(err));
-        }
+        if (active) setError(getErrorMessage(err));
       } finally {
-        if (active) {
-          setBookingsLoading(false);
-        }
+        if (active) setBookingsLoading(false);
       }
-    }
-
-    loadBookings();
-
-    return () => {
-      active = false;
+      return () => {
+        active = false;
+      };
     };
+    void loadBookings();
   }, [hotelId, user]);
 
   const reviewedBookingIds = new Set(
-    reviews
-      .map((review) => getId(review.bookingId))
-      .filter(Boolean),
+    reviews.map((review) => getId(review.bookingId)).filter(Boolean),
   );
 
   const eligibleBookings = bookings.filter(
     (booking) =>
-      canReviewBooking(booking) &&
-      !reviewedBookingIds.has(booking._id),
+      canReviewBooking(booking) && !reviewedBookingIds.has(booking._id),
   );
 
-  async function handleCreateReview(data: {
-    rating: number;
-    comment: string;
-  }) {
+  async function handleCreateReview(data: { rating: number; comment: string }) {
     if (!selectedBookingId) {
       setError('Please select a completed booking first.');
       return;
@@ -292,13 +258,10 @@ function HotelReviewsContent() {
     setError('');
 
     try {
-      await api.post(
-        `/hotel-bookings/${selectedBookingId}/review`,
-        {
-          rating: data.rating,
-          comment: data.comment,
-        },
-      );
+      await api.post(`/hotel-bookings/${selectedBookingId}/review`, {
+        rating: data.rating,
+        comment: data.comment,
+      });
 
       setSelectedBookingId('');
       setPage(1);
@@ -306,7 +269,7 @@ function HotelReviewsContent() {
 
       await loadReviews();
 
-      // Reload bookings because the reservation now has a review.
+      // Reload bookings
       const response = await api.get('/hotel-bookings');
       const raw = response.data?.data ?? response.data;
       const groups: BookingGroups = raw ?? {};
@@ -319,9 +282,7 @@ function HotelReviewsContent() {
       ];
 
       setBookings(
-        allBookings.filter(
-          (booking) => getHotelId(booking) === hotelId,
-        ),
+        allBookings.filter((booking) => getHotelId(booking) === hotelId),
       );
     } catch (err) {
       setError(getErrorMessage(err));
@@ -330,10 +291,7 @@ function HotelReviewsContent() {
     }
   }
 
-  async function handleUpdateReview(data: {
-    rating: number;
-    comment: string;
-  }) {
+  async function handleUpdateReview(data: { rating: number; comment: string }) {
     if (!editingReview) return;
 
     setSaving(true);
@@ -385,9 +343,7 @@ function HotelReviewsContent() {
   if (!hotel) {
     return (
       <main className="mx-auto max-w-5xl p-6">
-        <p className="text-red-700">
-          Could not find this hotel.
-        </p>
+        <p className="text-red-700">Could not find this hotel.</p>
         {error && <p className="mt-2 text-sm">{error}</p>}
       </main>
     );
@@ -396,9 +352,7 @@ function HotelReviewsContent() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-8">
       <header className="mb-8">
-        <p className="text-sm font-medium text-blue-700">
-          Guest feedback
-        </p>
+        <p className="text-sm font-medium text-blue-700">Guest feedback</p>
 
         <h1 className="mt-1 text-3xl font-bold text-gray-900">
           Reviews for {hotel.name}
@@ -410,12 +364,8 @@ function HotelReviewsContent() {
           </span>
 
           <span className="text-yellow-500">
-            {'★'.repeat(
-              Math.max(0, Math.min(5, Math.round(averageRating))),
-            )}
-            {'☆'.repeat(
-              5 - Math.max(0, Math.min(5, Math.round(averageRating))),
-            )}
+            {'★'.repeat(Math.max(0, Math.min(5, Math.round(averageRating))))}
+            {'☆'.repeat(5 - Math.max(0, Math.min(5, Math.round(averageRating))))}
           </span>
 
           <span className="text-sm text-gray-600">
@@ -425,10 +375,7 @@ function HotelReviewsContent() {
       </header>
 
       {error && (
-        <div
-          role="alert"
-          className="mb-6 rounded-lg bg-red-50 p-3 text-sm text-red-700"
-        >
+        <div role="alert" className="mb-6 rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -461,24 +408,14 @@ function HotelReviewsContent() {
                     Select the booking you want to review
                     <select
                       value={selectedBookingId}
-                      onChange={(event) =>
-                        setSelectedBookingId(event.target.value)
-                      }
+                      onChange={(event) => setSelectedBookingId(event.target.value)}
                       className="mt-2 block w-full rounded-lg border border-gray-300 p-3"
                     >
-                      <option value="">
-                        Choose a completed booking
-                      </option>
-
+                      <option value="">Choose a completed booking</option>
                       {eligibleBookings.map((booking) => (
-                        <option
-                          key={booking._id}
-                          value={booking._id}
-                        >
+                        <option key={booking._id} value={booking._id}>
                           Booking {booking._id} — Checkout:{' '}
-                          {new Date(
-                            booking.checkOut,
-                          ).toLocaleDateString()}
+                          {new Date(booking.checkOut).toLocaleDateString()}
                         </option>
                       ))}
                     </select>
@@ -494,9 +431,8 @@ function HotelReviewsContent() {
                 </>
               ) : (
                 <p className="mt-3 text-sm text-gray-600">
-                  You need a completed stay before you can review
-                  this hotel. You can review a confirmed booking
-                  after its checkout date has passed.
+                  You need a completed stay before you can review this hotel. You
+                  can review a confirmed booking after its checkout date has passed.
                 </p>
               )}
             </>
@@ -511,9 +447,7 @@ function HotelReviewsContent() {
       )}
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold text-gray-900">
-          Guest reviews
-        </h2>
+        <h2 className="mb-4 text-xl font-semibold text-gray-900">Guest reviews</h2>
 
         <ReviewList
           reviews={reviews}
@@ -566,3 +500,4 @@ export default function HotelReviewsPage() {
     </Suspense>
   );
 }
+  

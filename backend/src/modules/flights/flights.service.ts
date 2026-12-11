@@ -105,10 +105,16 @@ export class FlightsService {
     const arrivalAt = parseFlightInstant(dto.arrivalAt, arrival.timeZone);
     if (arrivalAt <= departureAt) throw new BadRequestException('Arrival must be after departure');
     const flight = await this.flightModel.create({
-      airlineId: airline._id, flightNumber: dto.flightNumber.toUpperCase(),
-      departureAirportId: departure._id, arrivalAirportId: arrival._id,
-      departureAt, arrivalAt, stops: dto.stops ?? 0, aircraft: dto.aircraft ?? '',
+      airlineId: airline._id, 
+      flightNumber: dto.flightNumber.toUpperCase(),
+      departureAirportId: departure._id, 
+      arrivalAirportId: arrival._id,
+      departureAt, 
+      arrivalAt, 
+      stops: dto.stops ?? 0, 
+      aircraft: dto.aircraft ?? '',
     });
+    
     try {
       await this.cabinModel.insertMany(dto.cabins.map((c) => ({ ...c, flightId: flight._id })));
     } catch (error) {
@@ -288,5 +294,29 @@ export class FlightsService {
     });
     const page = Number(query.page ?? 1), limit = Number(query.limit ?? 10), start = (page - 1) * limit;
     return { items: items.slice(start, start + limit), page, limit, total: items.length, totalPages: Math.ceil(items.length / limit) };
+  }
+
+    async exportPassengers(flightId: string) {
+    // We need to query the flightBookings collection directly (similar to how we did it in Admin)
+    const bookings = await this.flightModel.db
+      .collection('flightbookings')
+      .find({ 'segments.flightId': new Types.ObjectId(flightId) })
+      .toArray();
+
+    const rows = [['Reference', 'Passenger Name', 'Date of Birth', 'Passport', 'Status']];
+    
+    for (const booking of bookings) {
+      for (const passenger of booking.passengers || []) {
+        rows.push([
+          booking.reference || '',
+          passenger.fullName || '',
+          passenger.dateOfBirth ? new Date(passenger.dateOfBirth).toISOString().split('T')[0] : '',
+          passenger.passportNumber || '',
+          booking.status || '',
+        ]);
+      }
+    }
+
+    return rows.map((row) => row.join(',')).join('\n');
   }
 }

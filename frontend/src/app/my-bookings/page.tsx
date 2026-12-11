@@ -55,17 +55,19 @@ export default function MyBookingsPage() {
     void load();
   }, []);
 
-  const cancelFlight = async (id: string) => {
+    const cancelFlight = async (id: string) => {
     if (!window.confirm('Are you sure you want to cancel this flight?')) return;
     try {
       await api.post(`/flight-bookings/${id}/cancel`);
-      alert('Flight cancelled successfully');
-      await fetchBookings();
+      alert('Flight cancelled and refund processed successfully');
+      await fetchBookings(); // <-- This refreshes the list
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       alert(e.response?.data?.message || 'Failed to cancel flight');
     }
   };
+
+ 
 
   const cancelHotel = async (id: string) => {
     if (!window.confirm('Are you sure you want to cancel this hotel reservation?')) return;
@@ -138,7 +140,7 @@ export default function MyBookingsPage() {
                   <p className="text-sm text-slate-500">Status: <span className="font-semibold text-teal-600">{b.status}</span></p>
                   <p className="text-sm text-slate-500">Total: {b.totalPrice} EGP</p>
                 </div>
-                {b.status !== 'Cancelled' && b.status !== 'CANCELLED' && (
+                {b.status !== 'Cancelled' && b.status !== 'CANCELLED' && b.status !== 'Completed' && b.status !== 'COMPLETED' && (
                   <button onClick={() => cancelHotel(b._id)} className="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100">
                     Cancel Hotel
                   </button>

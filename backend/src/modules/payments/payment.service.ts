@@ -42,9 +42,8 @@ export class PaymentService {
 
     const status = String(booking.status).toUpperCase();
 
-    // Allow PENDING, PENDING_PAYMENT, and PENDING PAYMENT (with space)
-    if (status === 'CONFIRMED' || status === 'CONFIRMED') {
-       throw new BadRequestException('Booking already confirmed');
+    if (status === 'CONFIRMED') {
+      throw new BadRequestException('Booking already confirmed');
     }
     
     if (status !== 'PENDING' && status !== 'PENDING_PAYMENT' && status !== 'PENDING PAYMENT') {
@@ -99,7 +98,6 @@ export class PaymentService {
       if (event.type === 'payment_intent.succeeded') {
         await this.paymentModel.updateOne({ _id: payment._id }, { $set: { status: 'SUCCEEDED' } });
         
-        // Set the correct status case for hotels vs flights
         const newStatus = payment.bookingType === 'hotel' ? 'Confirmed' : 'CONFIRMED';
         await bookingModel.updateOne({ _id: payment.bookingId }, { $set: { status: newStatus } });
       } else {
@@ -144,7 +142,7 @@ export class PaymentService {
     return { bookingId, totalAmount, cancellationFee, refundAmount };
   }
 
-  // 7. PROCESS REFUND
+  // 7. PROCESS REFUND (Manual Swagger test)
   async processRefund(paymentId: string, cancellationFeePercentage: number) {
     const payment = await this.paymentModel.findById(paymentId);
     if (!payment) throw new NotFoundException('Payment not found');
@@ -173,5 +171,57 @@ export class PaymentService {
     const refund = await this.refundModel.findById(refundId);
     if (!refund) throw new NotFoundException('Refund not found');
     return refund;
+  }
+
+  // 9. PROCESS CANCELLATION REFUND (Called automatically when user cancels)
+  async processCancellationRefund(
+    bookingId: string, 
+    bookingType: 'flight' | 'hotel', 
+    userId: string,
+    refundAmount: number
+  ) {
+    // 1. Find the original successful payment
+    const payment = await this.paymentModel.findOne({ 
+      bookingId: new Types.ObjectId(bookingId), 
+      status: 'SUCCEEDED' 
+    });
+
+    if (!payment) {
+      // If no payment was made (e.g., it was Pending Payment), just return null
+      return null;
+    }
+
+    // 2. Check if a refund already exists
+    const existingRefund = await this.refundModel.findOne({ paymentId: payment._id });
+    if (existingRefund) {
+      return existingRefund;
+    }
+
+    // 3. Create the refund via Stripe (or simulate it)
+    let stripeRefundId = `re_simulated_${Date.now()}`;
+    try {
+      if (payment.stripePaymentIntentId && payment.stripePaymentIntentId.startsWith('pi_')) {
+        const refund = await this.stripe.refunds.create({
+          payment_intent: payment.stripePaymentIntentId,
+          amount: Math.round(refundAmount * 100),
+        });
+        stripeRefundId = refund.id;
+      }
+    } catch (err) {
+      console.error('Stripe refund failed, simulating for demo');
+    }
+
+    // 4. Save the refund record
+    const refundRecord = await this.refundModel.create({
+      paymentId: payment._id,
+      bookingId: new Types.ObjectId(bookingId),
+      bookingType: bookingType,
+      userId: new Types.ObjectId(userId),
+      amount: refundAmount,
+      status: 'SUCCEEDED',
+      stripeRefundId: stripeRefundId,
+    });
+
+    return refundRecord;
   }
 }

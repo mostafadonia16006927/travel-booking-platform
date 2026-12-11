@@ -5,12 +5,17 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/api/axios';
 import { useAuth } from '@/context/AuthContext';
+import { useSearchParams } from 'next/navigation';
+
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const searchParams = useSearchParams();
+  const redirectUrl = searchParams.get('redirect') || '/';
   
   const router = useRouter();
   const { login } = useAuth();
@@ -23,7 +28,7 @@ export default function LoginPage() {
     try {
       const res = await api.post('/auth/login', { email, password });
       login(res.data.user);
-      router.push('/');
+      router.push(redirectUrl);
     } catch (err: unknown) {
       const errorObj = err as { response?: { data?: { message?: string } } };
       setError(errorObj?.response?.data?.message || 'Login failed. Please check your credentials.');

@@ -6,8 +6,12 @@ import { api } from '@/api/axios';
 import { useAuth } from '@/context/AuthContext';
 import { cabinLabels, formatAirport, formatDuration, formatPrice, type Flight } from '../contract';
 
-function dateTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
+function dateTime(value: string, timeZone?: string) {
+  return new Intl.DateTimeFormat('en-US', { 
+    weekday: 'short', month: 'long', day: 'numeric', 
+    hour: 'numeric', minute: '2-digit',
+    timeZone: timeZone || 'UTC' 
+  }).format(new Date(value));
 }
 
 export default function FlightDetails({ flightId }: { flightId: string }) {
@@ -53,7 +57,7 @@ export default function FlightDetails({ flightId }: { flightId: string }) {
               <div className="grid gap-8 px-6 py-8 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:px-9 sm:py-10">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Departure</p>
-                  <p className="mt-2 text-2xl font-extrabold">{dateTime(flight.departureAt)}</p>
+                  <p className="mt-2 text-2xl font-extrabold">{dateTime(flight.departureAt, flight.departureAirport?.timeZone)}</p>
                   <p className="mt-1 text-sm text-slate-300">{formatAirport(flight.departureAirport)}</p>
                 </div>
                 <div className="text-center">
@@ -63,7 +67,7 @@ export default function FlightDetails({ flightId }: { flightId: string }) {
                 </div>
                 <div className="sm:text-right">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Arrival</p>
-                  <p className="mt-2 text-2xl font-extrabold">{dateTime(flight.arrivalAt)}</p>
+                  <p className="mt-2 text-2xl font-extrabold">{dateTime(flight.arrivalAt, flight.arrivalAirport?.timeZone)}</p>
                   <p className="mt-1 text-sm text-slate-300">{formatAirport(flight.arrivalAirport)}</p>
                 </div>
               </div>
@@ -121,12 +125,13 @@ export default function FlightDetails({ flightId }: { flightId: string }) {
                     Book this flight
                   </Link>
                 ) : (
-                  <Link 
-                    href="/login" 
+                                    <Link 
+                    href={`/login?redirect=/flights/${flightId}/book`}
                     className="mt-6 block w-full rounded-xl bg-sky-700 px-4 py-3 text-center text-sm font-bold text-white hover:bg-sky-800 transition"
                   >
                     Sign in to book
                   </Link>
+                  
                 )}
               </aside>
             </div>

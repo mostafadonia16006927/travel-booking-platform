@@ -85,6 +85,7 @@ function BookingCheckout() {
     try {
       const created = await createFlightBooking({
         flightId: id,
+        cabinClass: cabin,
         passengers: passengers.map((p) => {
           const bags = p.extraBaggage?.bags ?? 0;
           return {

@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   getAvailableRooms,
@@ -11,7 +12,7 @@ import {
 import type { AvailableRoom, HotelDetails as HotelDetailsData, ReviewsPage } from '../lib/types';
 import RoomSelector from './RoomSelector';
 
-const BOOKING_PATH = '/hotels'; // It will append the ID and query params
+const BOOKING_PATH = '/hotels';
 
 function todayLocal() {
   return new Date().toLocaleDateString('en-CA');
@@ -47,7 +48,7 @@ export default function HotelDetails() {
   const [formGuests, setFormGuests] = useState(String(guests));
   const [formError, setFormError] = useState('');
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchHotel = async () => {
       let cancelled = false;
       setHotelLoading(true);
@@ -69,7 +70,7 @@ export default function HotelDetails() {
     void fetchHotel();
   }, [id]);
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchRooms = async () => {
       if (!checkIn || !checkOut) {
         setRooms(null);
@@ -95,7 +96,7 @@ export default function HotelDetails() {
     void fetchRooms();
   }, [id, checkIn, checkOut]);
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchReviews = async () => {
       let cancelled = false;
       try {
@@ -109,8 +110,6 @@ export default function HotelDetails() {
     void fetchReviews();
   }, [id, reviewPage]);
 
-
-
   function handleDates(event: FormEvent) {
     event.preventDefault();
     setFormError('');
@@ -121,9 +120,9 @@ export default function HotelDetails() {
     router.replace(`/hotels/${id}?${next.toString()}`);
   }
 
-    function handleContinue(selected: AvailableRoom[]) {
+  function handleContinue(selected: AvailableRoom[]) {
     const next = new URLSearchParams({
-      hotelId: id, // <-- This needs to be here
+      hotelId: id,
       rooms: selected.map((room) => room.id).join(','),
       checkIn,
       checkOut,
@@ -131,10 +130,6 @@ export default function HotelDetails() {
     });
     router.push(`/hotels/${id}/book?${next.toString()}`);
   }
-
-  
-
-  
 
   if (hotelLoading) return <div className="p-12 text-center text-slate-500">Loading hotel...</div>;
   if (hotelError || !hotel) {
@@ -231,7 +226,12 @@ export default function HotelDetails() {
           </section>
 
           <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="text-2xl font-bold text-slate-900 mb-4">Guest reviews</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-2xl font-bold text-slate-900">Guest reviews</h2>
+              <Link href={`/hotels/${id}/reviews`} className="text-sm font-semibold text-teal-600 hover:underline">
+                View all reviews & write one
+              </Link>
+            </div>
             {!reviews || reviews.data.length === 0 ? (
               <p className="text-slate-500">There are no reviews yet.</p>
             ) : (

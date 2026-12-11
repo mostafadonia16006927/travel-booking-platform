@@ -17,6 +17,7 @@ export interface HoldResponse {
 export interface CreateBookingPayload {
   flightId: string;
   passengers: Passenger[];
+  cabinClass?: string;
 }
 
 export interface FlightBooking {

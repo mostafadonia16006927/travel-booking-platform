@@ -4,12 +4,12 @@ import Link from 'next/link';
 import type { Flight } from '../contract';
 import { formatAirport, formatDuration, formatPrice } from '../contract';
 
-function time(value: string) {
-  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+function time(value: string, timeZone?: string) {
+  return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', timeZone: timeZone || 'UTC' }).format(new Date(value));
 }
 
-function date(value: string) {
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(value));
+function date(value: string, timeZone?: string) {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: timeZone || 'UTC' }).format(new Date(value));
 }
 
 export default function FlightCard({ flight }: { flight: Flight }) {
@@ -25,9 +25,29 @@ export default function FlightCard({ flight }: { flight: Flight }) {
             <div className="min-w-0"><p className="truncate font-bold text-slate-900">{flight.airline?.name ?? 'Airline'}</p><p className="text-xs text-slate-500">{flight.flightNumber}{flight.aircraft ? ` · ${flight.aircraft}` : ''}</p></div>
           </div>
           <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:max-w-lg">
-            <div><p className="text-xl font-extrabold tracking-tight text-slate-900">{time(flight.departureAt)}</p><p className="mt-1 truncate text-xs text-slate-500">{formatAirport(flight.departureAirport)}</p><p className="text-[11px] text-slate-400">{date(flight.departureAt)}</p></div>
-            <div className="min-w-20 text-center"><p className="text-xs font-semibold text-slate-600">{formatDuration(duration)}</p><div className="relative my-2 h-px bg-slate-200"><span className="absolute -top-1 right-0 h-2 w-2 rounded-full bg-sky-500" /></div><p className="text-[11px] text-slate-500">{flight.stops === 0 ? 'Nonstop' : `${flight.stops} stop${flight.stops === 1 ? '' : 's'}`}</p></div>
-            <div className="text-right"><p className="text-xl font-extrabold tracking-tight text-slate-900">{time(flight.arrivalAt)}</p><p className="mt-1 truncate text-xs text-slate-500">{formatAirport(flight.arrivalAirport)}</p><p className="text-[11px] text-slate-400">{date(flight.arrivalAt)}</p></div>
+            {/* DEPARTURE - NOW WITH TIMEZONE */}
+            <div>
+              <p className="text-xl font-extrabold tracking-tight text-slate-900">
+                {time(flight.departureAt, flight.departureAirport?.timeZone)}
+              </p>
+              <p className="mt-1 truncate text-xs text-slate-500">{formatAirport(flight.departureAirport)}</p>
+              <p className="text-[11px] text-slate-400">{date(flight.departureAt, flight.departureAirport?.timeZone)}</p>
+            </div>
+            
+            <div className="min-w-20 text-center">
+              <p className="text-xs font-semibold text-slate-600">{formatDuration(duration)}</p>
+              <div className="relative my-2 h-px bg-slate-200"><span className="absolute -top-1 right-0 h-2 w-2 rounded-full bg-sky-500" /></div>
+              <p className="text-[11px] text-slate-500">{flight.stops === 0 ? 'Nonstop' : `${flight.stops} stop${flight.stops === 1 ? '' : 's'}`}</p>
+            </div>
+            
+            {/* ARRIVAL - NOW WITH TIMEZONE */}
+            <div className="text-right">
+              <p className="text-xl font-extrabold tracking-tight text-slate-900">
+                {time(flight.arrivalAt, flight.arrivalAirport?.timeZone)}
+              </p>
+              <p className="mt-1 truncate text-xs text-slate-500">{formatAirport(flight.arrivalAirport)}</p>
+              <p className="text-[11px] text-slate-400">{date(flight.arrivalAt, flight.arrivalAirport?.timeZone)}</p>
+            </div>
           </div>
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 pt-4 sm:min-w-40 sm:flex-col sm:items-end sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">

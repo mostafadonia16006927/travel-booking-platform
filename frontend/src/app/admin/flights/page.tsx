@@ -10,6 +10,18 @@ import { cabinLabels, formatAirport } from '@/app/flights/contract';
 type CabinDraft = { cabinClass: Cabin['cabinClass']; capacity: string; price: string; currency: string; checkedBaggageKg: string; carryOnBaggageKg: string };
 type FlightDraft = { airlineId: string; flightNumber: string; departureAirportId: string; arrivalAirportId: string; departureAt: string; arrivalAt: string; stops: string; aircraft: string };
 
+interface Passenger {
+  fullName: string;
+  passportNumber: string;
+}
+
+interface Booking {
+  _id: string;
+  reference?: string;
+  status: string;
+  passengers: Passenger[];
+}
+
 const blankFlight: FlightDraft = { airlineId: '', flightNumber: '', departureAirportId: '', arrivalAirportId: '', departureAt: '', arrivalAt: '', stops: '0', aircraft: '' };
 const blankCabin: CabinDraft = { cabinClass: 'economy', capacity: '120', price: '', currency: 'USD', checkedBaggageKg: '23', carryOnBaggageKg: '7' };
 
@@ -55,6 +67,11 @@ export default function AdminFlightsPage() {
   const [newAirportCountry, setNewAirportCountry] = useState('');
   const [newAirportTz, setNewAirportTz] = useState('Africa/Cairo');
 
+  // Passengers Modal State
+  const [viewingPassengers, setViewingPassengers] = useState<Flight | null>(null);
+  const [passengerData, setPassengerData] = useState<Booking[]>([]);
+  const [passengersLoading, setPassengersLoading] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoadingData(true);
     try {
@@ -71,17 +88,14 @@ export default function AdminFlightsPage() {
     }
   }, []);
 
-    useEffect(() => {
+  useEffect(() => {
     if (authLoading) return;
     if (!user || user.role !== 'admin') return;
     
-    // Wrap in an async IIFE to avoid cascading renders warning
     void (async () => {
       await fetchData();
     })();
   }, [authLoading, user, fetchData]);
-
-  
 
   const selectedAirlineName = useMemo(() => airlines.find((airline) => airline._id === selectedAirline)?.name ?? '', [airlines, selectedAirline]);
 
@@ -152,13 +166,15 @@ export default function AdminFlightsPage() {
         stops: Number(draft.stops),
         aircraft: draft.aircraft.trim(),
         cabins: cabins.map((cabin) => ({
-          cabinClass: cabin.cabinClass,
-          capacity: Number(cabin.capacity),
-          price: Number(cabin.price),
-          currency: cabin.currency.toUpperCase(),
-          checkedBaggageKg: Number(cabin.checkedBaggageKg),
-          carryOnBaggageKg: Number(cabin.carryOnBaggageKg),
-        })),
+        cabinClass: cabin.cabinClass.toLowerCase(), // <-- FORCE LOWERCASE
+        capacity: Number(cabin.capacity),
+        price: Number(cabin.price),
+        currency: cabin.currency.toUpperCase() || 'EGP',
+        checkedBaggageKg: Number(cabin.checkedBaggageKg) || 23,
+        carryOnBaggageKg: Number(cabin.carryOnBaggageKg) || 7,
+        extraBaggageOptions: [], // <-- Add this to prevent validation errors
+      })),
+        
       };
       await api.post<Flight>('/flights', payload);
       await loadFlights(selectedAirline);
@@ -178,6 +194,20 @@ export default function AdminFlightsPage() {
       await loadFlights(selectedAirline);
       setNotice(`${flight.flightNumber} was cancelled.`);
     } catch (requestError) { setError(explain(requestError, 'Could not cancel this flight.')); }
+  };
+
+  const handleViewPassengers = async (flight: Flight) => {
+    setViewingPassengers(flight);
+    setPassengersLoading(true);
+    try {
+      const res = await api.get(`/flight-bookings/flight/${flight._id}`);
+      setPassengerData(res.data);
+    } catch (err) {
+      alert('Failed to load passengers');
+      setViewingPassengers(null);
+    } finally {
+      setPassengersLoading(false);
+    }
   };
 
   if (authLoading || (user?.role === 'admin' && loadingData)) return <div className="mx-auto max-w-7xl px-4 py-12"><div className="h-48 animate-pulse rounded-3xl bg-slate-200" /></div>;
@@ -236,7 +266,6 @@ export default function AdminFlightsPage() {
           )}
         </section>
 
-        {/* Flight Form & Table (Hidden until Airline selected and formOpen) */}
         {formOpen && (
           <form onSubmit={createFlight} className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <h2 className="text-xl font-extrabold text-slate-900">Create a flight</h2>
@@ -261,12 +290,74 @@ export default function AdminFlightsPage() {
             {loadingFlights ? <div className="p-5">Loading...</div> : flights.length === 0 ? <div className="p-5 text-sm text-slate-500">No flights yet.</div> : (
               <table className="min-w-full divide-y divide-slate-100 text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3 font-bold">Flight</th><th className="px-5 py-3 font-bold">Route</th><th className="px-5 py-3 font-bold">Departure</th><th className="px-5 py-3 text-right font-bold">Action</th></tr></thead>
-                <tbody className="divide-y divide-slate-100">{flights.map((flight) => <tr key={flight._id}><td className="px-5 py-4 font-bold text-slate-900">{flight.flightNumber}</td><td className="px-5 py-4">{formatAirport(flight.departureAirport)} → {formatAirport(flight.arrivalAirport)}</td><td className="px-5 py-4">{formatted(flight.departureAt)}</td><td className="px-5 py-4 text-right"><button onClick={() => void cancelFlight(flight)} className="text-xs font-bold text-rose-700">Cancel</button></td></tr>)}</tbody>
+                <tbody className="divide-y divide-slate-100">{flights.map((flight) => <tr key={flight._id}><td className="px-5 py-4 font-bold text-slate-900">{flight.flightNumber}</td><td className="px-5 py-4">{formatAirport(flight.departureAirport)} → {formatAirport(flight.arrivalAirport)}</td><td className="px-5 py-4">{formatted(flight.departureAt)}</td>
+                <td className="px-5 py-4 text-right space-x-3">
+                  <button 
+                    onClick={() => handleViewPassengers(flight)}
+                    className="text-xs font-bold text-sky-700 hover:underline"
+                  >
+                    View Passengers
+                  </button>
+                  {flight.status !== 'cancelled' && (
+                    <button onClick={() => void cancelFlight(flight)} className="text-xs font-bold text-rose-700 hover:underline">
+                      Cancel
+                    </button>
+                  )}
+                </td></tr>)}</tbody>
               </table>
             )}
           </section>
         )}
       </div>
+
+      {/* Passengers Modal */}
+      {viewingPassengers && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[80vh] flex flex-col">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-bold text-slate-900">Passengers for {viewingPassengers.flightNumber}</h3>
+              <button onClick={() => setViewingPassengers(null)} className="text-slate-500 hover:text-red-600 font-bold">✕</button>
+            </div>
+            
+            <div className="overflow-y-auto flex-1">
+              {passengersLoading ? (
+                <p className="text-center text-slate-500 py-8">Loading...</p>
+              ) : passengerData.length === 0 ? (
+                <p className="text-center text-slate-500 py-8">No bookings for this flight yet.</p>
+              ) : (
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b text-slate-600">
+                    <tr><th className="p-2">Ref</th><th className="p-2">Passenger</th><th className="p-2">Passport</th><th className="p-2">Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {passengerData.map((booking: Booking) => (
+                      booking.passengers?.map((p: Passenger, i: number) => (
+                        <tr key={`${booking._id}-${i}`} className="border-b">
+                          <td className="p-2">{booking.reference || 'N/A'}</td>
+                          <td className="p-2">{p.fullName}</td>
+                          <td className="p-2">{p.passportNumber}</td>
+                          <td className="p-2">{booking.status}</td>
+                        </tr>
+                      ))
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+            
+            <div className="mt-4 pt-4 border-t flex justify-end">
+              <a
+                href={`http://localhost:3000/api/flights/${viewingPassengers._id}/passengers/export`}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-bold text-white hover:bg-teal-700"
+              >
+                Export CSV
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

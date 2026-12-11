@@ -10,6 +10,8 @@ interface User {
   name: string;
   email: string;
   role: 'traveler' | 'admin' | 'airline_moderator' | 'hotel_moderator';
+  phone?: string;            // <-- ADD THIS
+  preferredCurrency?: string; // <-- ADD THIS
 }
 
 interface AuthContextType {
@@ -17,6 +19,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (userData: User) => void;
   logout: () => Promise<void>;
+  updateUser: (userData: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+
 
   // Check if user is logged in on page load
   useEffect(() => {
@@ -59,10 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, updateUser: (userData: User) => setUser(userData) }}>
       {children}
     </AuthContext.Provider>
   );
+    const updateUser = (userData: User) => {
+    setUser(userData);
+  };
 }
 
 // Custom hook so members can easily use auth

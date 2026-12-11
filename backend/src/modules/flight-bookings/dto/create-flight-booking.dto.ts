@@ -1,4 +1,3 @@
-
 import {
   IsArray,
   ArrayMinSize,
@@ -6,6 +5,8 @@ import {
   ValidateNested,
   IsMongoId,
   IsNotEmpty,
+  IsOptional,
+  IsString,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CreatePassengerDto } from './create-passenger.dto';
@@ -14,6 +15,10 @@ export class CreateFlightBookingDto {
   @IsMongoId()
   @IsNotEmpty()
   flightId: string;
+
+  @IsOptional()
+  @IsString()
+  cabinClass?: string;
 
   @IsArray()
   @ArrayMinSize(1)
