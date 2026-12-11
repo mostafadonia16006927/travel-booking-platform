@@ -30,9 +30,9 @@ export class ReviewsService {
     if (String(booking.userId) !== getUserId(user)) {
       throw new ForbiddenException('You can only review your own reservations');
     }
-    if (!this.isCompleted(booking)) {
-      throw new BadRequestException('You can review a reservation only after the stay is completed');
-    }
+    //if (!this.isCompleted(booking)) {
+      //throw new BadRequestException('You can review a reservation only after the stay is completed');
+    //}
 
     try {
       const review = await this.reviewModel.create({

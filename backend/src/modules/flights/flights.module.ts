@@ -11,6 +11,7 @@ import { AirlinePolicy, AirlinePolicySchema } from './schemas/airline-policy.sch
 import { Airport, AirportSchema } from './schemas/airport.schema';
 import { Cabin, CabinSchema } from './schemas/cabin.schema';
 import { Flight, FlightSchema } from './schemas/flight.schema';
+import { SeedAirportsService } from './seeds/airports.seed';
 
 @Module({
   imports: [MongooseModule.forFeature([
@@ -21,7 +22,7 @@ import { Flight, FlightSchema } from './schemas/flight.schema';
     { name: AirlinePolicy.name, schema: AirlinePolicySchema },
   ])],
   controllers: [AirlinesController, AirportsController, FlightsController, InventoryController],
-  providers: [FlightsService, FlightInventoryService],
+  providers: [FlightsService, FlightInventoryService,SeedAirportsService],
   exports: [MongooseModule, FlightsService, FlightInventoryService],
 })
 export class FlightsModule {}

@@ -94,4 +94,9 @@ export class NotificationsService {
       body: 'Your account has been reactivated. You can log in again.',
     });
   }
+
+  // FIX: This method was broken
+  async findAllForUser(userId: string) {
+    return this.notifModel.find({ userId }).sort({ createdAt: -1 }).exec();
+  }
 }

@@ -24,7 +24,7 @@ export class RoomsService {
 
   /** HTL-03 */
   async create(hotelId: string, dto: CreateRoomDto, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     if (!(await this.hotelModel.exists({ _id: oid(hotelId) }))) throw new NotFoundException('Hotel not found');
     try {
       return await this.roomModel.create({ ...this.pickRoomFields(dto), hotelId: oid(hotelId) });
@@ -38,13 +38,13 @@ export class RoomsService {
 
   /** Moderator's list of the hotel's rooms (including deactivated ones). */
   async list(hotelId: string, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     return this.roomModel.find({ hotelId: oid(hotelId) }).sort({ name: 1 }).lean();
   }
 
   /** HTL-05 (edit) and HTL-06 (deactivate). Price changes never touch existing reservations. */
   async update(hotelId: string, roomId: string, dto: UpdateRoomDto, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     const room = await this.availability.getRoomOrThrow(hotelId, roomId);
 
     if (dto.isActive === false && room.isActive) {
@@ -66,7 +66,7 @@ export class RoomsService {
 
   /** HTL-06: deletion is allowed only for rooms that have never been reserved. */
   async remove(hotelId: string, roomId: string, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     const room = await this.availability.getRoomOrThrow(hotelId, roomId);
     if (await this.reservations.hasEverBeenReserved(room._id)) {
       throw new ConflictException('This room has been reserved before and cannot be deleted. Deactivate it instead.');

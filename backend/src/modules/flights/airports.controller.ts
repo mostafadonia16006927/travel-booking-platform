@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CreateAirportDto, UpdateAirportDto } from './dto/airport.dto';
 import { SearchAirportsDto } from './dto/flight.dto';
@@ -30,4 +30,5 @@ export class AirportsController {
   @Roles(ROLE.ADMIN)
   @ApiOperation({ summary: 'FLT-02: Administrator updates airport reference data' })
   update(@Param('id', ParseFlightObjectIdPipe) id: string, @Body() dto: UpdateAirportDto) { return this.flights.updateAirport(id, dto); }
+
 }

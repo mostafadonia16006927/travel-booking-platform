@@ -20,6 +20,13 @@ export class HotelsController {
   create(@Body() dto: CreateHotelDto) {
     return this.hotelsService.create(dto);
   }
+    @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLE.ADMIN, ROLE.HOTEL_MODERATOR)
+  @ApiOperation({ summary: 'List all hotels (Admin only)' })
+  findAll() {
+    return this.hotelsService.findAll();
+  }
 
   // NOTE: 'search' must be declared BEFORE ':id', otherwise "search" would be read as an id.
   @Get('search')
@@ -44,7 +51,7 @@ export class HotelsController {
 
   @Put(':id/policies')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROLE.HOTEL_MODERATOR)
+    @Roles(ROLE.HOTEL_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'HTL-09, HTL-10: Set check-in/out times and cancellation tiers' })
   updatePolicies(
     @Param('id', ParseObjectIdPipe) id: string,

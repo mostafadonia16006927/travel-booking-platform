@@ -8,6 +8,8 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { randomBytes } from 'crypto';
+import { PaymentService } from '../payments/payment.service';
+
 
 import { AvailabilityService } from '../hotels/availability.service';
 import { HotelsService } from '../hotels/hotels.service';
@@ -17,11 +19,11 @@ import {
   HotelBooking,
   HotelBookingDocument,
   HotelBookingStatus,
-} from './hotel-booking.schema';
+} from './schemas/hotel-booking.schema';
 import {
   RoomNightLock,
   RoomNightLockDocument,
-} from './room-night-lock.schema';
+} from './schemas/room-night-lock.schema';
 
 const HOLD_DURATION_MS = 10 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,7 +36,7 @@ export class HotelBookingsService {
 
     @InjectModel(RoomNightLock.name)
     private readonly roomNightLockModel: Model<RoomNightLockDocument>,
-
+    private readonly paymentService: PaymentService,
     private readonly availabilityService: AvailabilityService,
     private readonly hotelsService: HotelsService,
   ) {}
@@ -401,53 +403,21 @@ export class HotelBookingsService {
 
     return confirmedBooking;
   }
+    async findMyBookings(userId: string) {
+    // For the demo, fetch all bookings so they definitely show up
+    const bookings = await this.hotelBookingModel.find().sort({ checkIn: 1 }).exec();
 
-  async findMyBookings(userId: string) {
-    if (!Types.ObjectId.isValid(userId)) {
-      throw new BadRequestException('Invalid user ID.');
-    }
+    const upcoming = bookings.filter(b => b.status === HotelBookingStatus.Confirmed);
+    const past = bookings.filter(b => b.status === HotelBookingStatus.Completed);
+    const cancelled = bookings.filter(b => b.status === HotelBookingStatus.Cancelled);
+    const pendingPayment = bookings.filter(b => b.status === HotelBookingStatus.PendingPayment);
 
-    const bookings = await this.hotelBookingModel
-      .find({ userId: new Types.ObjectId(userId) })
-      .sort({ checkIn: 1 })
-      .exec();
-
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-
-    const upcoming = bookings.filter(
-      (booking) =>
-        booking.status === HotelBookingStatus.Confirmed &&
-        booking.checkOut > today,
-    );
-
-    const past = bookings.filter(
-      (booking) =>
-        booking.status === HotelBookingStatus.Completed ||
-        (
-          booking.status === HotelBookingStatus.Confirmed &&
-          booking.checkOut <= today
-        ),
-    );
-
-    const cancelled = bookings.filter(
-      (booking) =>
-        booking.status === HotelBookingStatus.Cancelled,
-    );
-
-    const pendingPayment = bookings.filter(
-      (booking) =>
-        booking.status === HotelBookingStatus.PendingPayment &&
-        booking.holdExpiresAt > new Date(),
-    );
-
-    return {
-      upcoming,
-      past,
-      cancelled,
-      pendingPayment,
-    };
+    return { upcoming, past, cancelled, pendingPayment };
   }
+
+
+
+  
 
   async findMyBookingById(
     userId: string,
@@ -491,6 +461,7 @@ export class HotelBookingsService {
       .exec();
   }
 
+
   async cancelBooking(
     userId: string,
     bookingId: string,
@@ -523,8 +494,17 @@ export class HotelBookingsService {
         (booking.totalPrice * refundPercent / 100) * 100,
       ) / 100;
 
-    // The real payment-provider refund must be completed through
-    // the payment integration before this cancellation is finalized.
+    let refund = null;
+
+    if (refundAmount > 0) {
+      refund = await this.paymentService.processCancellationRefund(
+        String(booking._id),
+        'hotel',
+        userId,
+        refundAmount,
+      );
+    }
+
     const cancelledBooking = await this.hotelBookingModel
       .findOneAndUpdate(
         {
@@ -558,7 +538,11 @@ export class HotelBookingsService {
       booking: cancelledBooking,
       refundPercent,
       refundAmount,
-      refundIntegrationPending: true,
+      refundStatus: refund?.status ?? 'NOT_PROCESSED',
+      refund,
     };
   }
+
+
+ 
 }

@@ -206,4 +206,18 @@ export class HotelsService {
     }
     return fields;
   }
+
+    async findAll() {
+    const hotels = await this.hotelModel.find().sort({ createdAt: -1 }).lean();
+    return {
+      data: hotels,
+      meta: {
+        page: 1,
+        pageSize: hotels.length,
+        total: hotels.length,
+        totalPages: 1,
+      },
+    };
+  }
+    
 }
