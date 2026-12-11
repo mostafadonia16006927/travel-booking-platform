@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api } from "@/api/axios";
+import { useDialog } from "@/context/DialogContext";
+import { useToast } from "@/context/ToastContext";
 import { BlogFrame, Notice, secondary } from "../components/BlogUi";
 import CommentSection from "../components/CommentSection";
 import {
@@ -15,9 +17,10 @@ import {
 } from "../contract";
 import { useBlogViewer } from "../useBlogViewer";
 
-
 function PostView({ id }: { id: string }) {
   const viewer = useBlogViewer();
+  const { promptDialog } = useDialog();
+  const { showToast } = useToast();
   const [post, setPost] = useState<PostDetail>();
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
@@ -62,22 +65,30 @@ function PostView({ id }: { id: string }) {
       setLiking(false);
     }
   }
-    async function reportPost() {
-    const reason = window.prompt('Why are you reporting this post?');
-    if (!reason?.trim()) return;
+
+  async function reportPost() {
+    const reason = await promptDialog("Why are you reporting this post?", {
+      title: "Report post",
+      confirmLabel: "Report",
+      placeholder: "Describe the problem…",
+    });
+    if (!reason) return;
     try {
-      await api.post('/reports', {
-        contentType: 'post',
+      await api.post("/reports", {
+        contentType: "post",
         contentId: id,
-        reason: reason.trim(),
+        reason,
       });
-      alert('Report submitted. Thank you.');
+      showToast("Report submitted. Thank you.", "success");
     } catch {
-      alert('Could not submit report. You may have already reported this post.');
+      showToast(
+        "Could not submit report. You may have already reported this post.",
+        "error",
+      );
     }
   }
 
-    return (
+  return (
     <BlogFrame>
       <Link
         href="/blog"
@@ -163,10 +174,7 @@ function PostView({ id }: { id: string }) {
                   >
                     Remove like
                   </button>
-                  <button
-                    className={secondary}
-                    onClick={reportPost}
-                  >
+                  <button className={secondary} onClick={reportPost}>
                     Report post
                   </button>
                 </>
@@ -189,8 +197,6 @@ function PostView({ id }: { id: string }) {
       )}
     </BlogFrame>
   );
-
-  
 }
 
 function PostFromRoute() {
@@ -200,7 +206,13 @@ function PostFromRoute() {
 
 export default function SinglePostPage() {
   return (
-    <Suspense fallback={<BlogFrame><Notice>Loading post…</Notice></BlogFrame>}>
+    <Suspense
+      fallback={
+        <BlogFrame>
+          <Notice>Loading post…</Notice>
+        </BlogFrame>
+      }
+    >
       <PostFromRoute />
     </Suspense>
   );

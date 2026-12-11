@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { HotelsModule } from '../hotels/hotels.module';
+import { PaymentsModule } from '../payments/payments.module';
 
 import {
   HotelBooking,
@@ -21,6 +22,7 @@ import { HotelBookingExpirationService } from './hotel-booking-expiration.servic
 @Module({
   imports: [
     HotelsModule,
+    PaymentsModule,
     MongooseModule.forFeature([
       {
         name: HotelBooking.name,
@@ -40,3 +42,4 @@ import { HotelBookingExpirationService } from './hotel-booking-expiration.servic
   exports: [HotelBookingsService],
 })
 export class HotelBookingsModule {}
+

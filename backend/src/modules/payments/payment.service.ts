@@ -3,8 +3,6 @@ import {
   BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
-import { Payment } from './schemas/payment.schema';
-import { Refund } from './schemas/refund.schema';
 import { PolicyAcceptance } from './schemas/policy-acceptance.schema';
 import { FlightBooking } from '../flight-bookings/schemas/flight-booking.schema';
 import { HotelBooking } from '../hotel-bookings/schemas/hotel-booking.schema';
@@ -12,6 +10,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
+import { Refund, RefundStatus } from './schemas/refund.schema';
+import {
+  Payment,
+  PaymentStatus,
+} from './schemas/payment.schema';
 
 @Injectable()
 export class PaymentService {
@@ -174,54 +177,100 @@ export class PaymentService {
   }
 
   // 9. PROCESS CANCELLATION REFUND (Called automatically when user cancels)
+  
   async processCancellationRefund(
-    bookingId: string, 
-    bookingType: 'flight' | 'hotel', 
+    bookingId: string,
+    bookingType: 'flight' | 'hotel',
     userId: string,
-    refundAmount: number
+    refundAmount: number,
   ) {
-    // 1. Find the original successful payment
-    const payment = await this.paymentModel.findOne({ 
-      bookingId: new Types.ObjectId(bookingId), 
-      status: 'SUCCEEDED' 
-    });
+    console.log('=== PROCESS CANCELLATION REFUND ===');
+    console.log({ bookingId, bookingType, userId, refundAmount });
 
-    if (!payment) {
-      // If no payment was made (e.g., it was Pending Payment), just return null
+    if (!Types.ObjectId.isValid(bookingId) ||
+        !Types.ObjectId.isValid(userId)) {
+      throw new BadRequestException('Invalid booking or user ID.');
+    }
+
+    if (refundAmount <= 0) {
+      console.log('Zero refund amount. No refund document required.');
       return null;
     }
 
-    // 2. Check if a refund already exists
-    const existingRefund = await this.refundModel.findOne({ paymentId: payment._id });
+    // Support existing records stored as either ObjectId or string.
+    const payment = await this.paymentModel.findOne({
+      $and: [
+        {
+          $or: [
+            { bookingId: new Types.ObjectId(bookingId) },
+            { bookingId: bookingId },
+          ],
+        },
+        { bookingType },
+        { userId: new Types.ObjectId(userId) },
+        { status: PaymentStatus.SUCCEEDED },
+      ],
+    });
+
+    console.log('Matching payment:', payment);
+
+    if (!payment) {
+      throw new NotFoundException(
+        'No successful payment found for this booking.',
+      );
+    }
+
+    const existingRefund = await this.refundModel.findOne({
+      paymentId: payment._id,
+    });
+
     if (existingRefund) {
+      console.log('Refund already exists:', existingRefund);
       return existingRefund;
     }
 
-    // 3. Create the refund via Stripe (or simulate it)
-    let stripeRefundId = `re_simulated_${Date.now()}`;
-    try {
-      if (payment.stripePaymentIntentId && payment.stripePaymentIntentId.startsWith('pi_')) {
-        const refund = await this.stripe.refunds.create({
-          payment_intent: payment.stripePaymentIntentId,
-          amount: Math.round(refundAmount * 100),
-        });
-        stripeRefundId = refund.id;
-      }
-    } catch (err) {
-      console.error('Stripe refund failed, simulating for demo');
+    if (refundAmount > payment.amount) {
+      throw new BadRequestException(
+        'Refund amount exceeds the payment amount.',
+      );
     }
 
-    // 4. Save the refund record
+    if (!payment.stripePaymentIntentId) {
+      throw new BadRequestException(
+        'Payment has no Stripe payment intent.',
+      );
+    }
+
+    // Process the real Stripe refund.
+    const stripeRefund = await this.stripe.refunds.create({
+      payment_intent: payment.stripePaymentIntentId,
+      amount: Math.round(refundAmount * 100),
+    });
+
+    let refundStatus: RefundStatus;
+
+    if (stripeRefund.status === 'succeeded') {
+      refundStatus = RefundStatus.REFUNDED;
+    } else if (stripeRefund.status === 'pending') {
+      refundStatus = RefundStatus.PENDING;
+    } else {
+      refundStatus = RefundStatus.FAILED;
+    }
+
     const refundRecord = await this.refundModel.create({
       paymentId: payment._id,
       bookingId: new Types.ObjectId(bookingId),
-      bookingType: bookingType,
+      bookingType,
       userId: new Types.ObjectId(userId),
       amount: refundAmount,
-      status: 'SUCCEEDED',
-      stripeRefundId: stripeRefundId,
+      status: refundStatus,
+      stripeRefundId: stripeRefund.id,
     });
+
+    console.log('Refund successfully saved:', refundRecord);
 
     return refundRecord;
   }
+
+ 
 }

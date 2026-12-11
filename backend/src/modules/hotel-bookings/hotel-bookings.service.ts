@@ -8,6 +8,8 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { randomBytes } from 'crypto';
+import { PaymentService } from '../payments/payment.service';
+
 
 import { AvailabilityService } from '../hotels/availability.service';
 import { HotelsService } from '../hotels/hotels.service';
@@ -34,7 +36,7 @@ export class HotelBookingsService {
 
     @InjectModel(RoomNightLock.name)
     private readonly roomNightLockModel: Model<RoomNightLockDocument>,
-
+    private readonly paymentService: PaymentService,
     private readonly availabilityService: AvailabilityService,
     private readonly hotelsService: HotelsService,
   ) {}
@@ -459,6 +461,7 @@ export class HotelBookingsService {
       .exec();
   }
 
+
   async cancelBooking(
     userId: string,
     bookingId: string,
@@ -491,8 +494,17 @@ export class HotelBookingsService {
         (booking.totalPrice * refundPercent / 100) * 100,
       ) / 100;
 
-    // The real payment-provider refund must be completed through
-    // the payment integration before this cancellation is finalized.
+    let refund = null;
+
+    if (refundAmount > 0) {
+      refund = await this.paymentService.processCancellationRefund(
+        String(booking._id),
+        'hotel',
+        userId,
+        refundAmount,
+      );
+    }
+
     const cancelledBooking = await this.hotelBookingModel
       .findOneAndUpdate(
         {
@@ -526,7 +538,11 @@ export class HotelBookingsService {
       booking: cancelledBooking,
       refundPercent,
       refundAmount,
-      refundIntegrationPending: true,
+      refundStatus: refund?.status ?? 'NOT_PROCESSED',
+      refund,
     };
   }
+
+
+ 
 }
