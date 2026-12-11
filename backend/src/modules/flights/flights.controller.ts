@@ -64,4 +64,15 @@ export class FlightsController {
   @Roles(ROLE.AIRLINE_MODERATOR, ROLE.ADMIN)
   @ApiOperation({ summary: 'FLT-05: Assigned moderator cancels a flight' })
   cancel(@Param('id', ParseFlightObjectIdPipe) id: string, @CurrentUser() user: AuthUser) { return this.flights.cancelFlight(id, user); }
+
+    @Get(':id/passengers/export')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(ROLE.ADMIN, ROLE.AIRLINE_MODERATOR)
+  @ApiOperation({ summary: 'FLT-29: Export passenger list for a specific flight as CSV' })
+  async exportPassengers(@Param('id', ParseFlightObjectIdPipe) id: string, @Res() res: Response) {
+    const csv = await this.flights.exportPassengers(id);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="passengers.csv"');
+    res.send(csv);
+  }
 }

@@ -156,7 +156,7 @@ export class AvailabilityService {
 
   /** HTL-04: define a bookable date range. Ranges of one room must not overlap. */
   async addAvailability(hotelId: string, roomId: string, dto: CreateAvailabilityDto, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     await this.getRoomOrThrow(hotelId, roomId);
     const { start, end } = parseRange(dto.startDate, dto.endDate);
 
@@ -180,7 +180,7 @@ export class AvailabilityService {
 
   /** HTL-05 / HTL-06: block, unblock, or remove a bookable range. */
   async updateAvailability(hotelId: string, roomId: string, dto: UpdateAvailabilityDto, user: AuthUser) {
-    assertCanManageHotel(user, hotelId, { allowAdmin: false });
+    assertCanManageHotel(user, hotelId, { allowAdmin: true });
     await this.getRoomOrThrow(hotelId, roomId);
     const { start, end } = parseRange(dto.startDate, dto.endDate);
 

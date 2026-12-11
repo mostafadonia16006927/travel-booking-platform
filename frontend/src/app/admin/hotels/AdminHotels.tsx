@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import styles from '../../hotels/components/hotels.module.css';
+import { useAuth } from '@/context/AuthContext';
 import {
   changeAvailability,
   createHotel,
@@ -35,7 +35,16 @@ function splitList(text: string): string[] {
   return text.split(',').map((item) => item.trim()).filter(Boolean);
 }
 
+const inputClass = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100";
+const labelClass = "flex flex-col gap-1 text-sm font-medium text-slate-700";
+const btnPrimary = "rounded-lg bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition";
+const btnSecondary = "rounded-lg bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-50 transition";
+const btnDanger = "rounded-lg bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50 transition";
+
 export default function AdminHotels() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
   const [notice, setNotice] = useState<Notice>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
 
@@ -81,10 +90,9 @@ export default function AdminHotels() {
 
   const [busy, setBusy] = useState(false);
 
-  /** Shows errors in one place; 401/403 means the visitor is not logged in as an admin. */
   const fail = useCallback((err: unknown) => {
     const status = getErrorStatus(err);
-    if (status === 401 || status === 403) setNeedsLogin(true);
+    if (status === 401) setNeedsLogin(true);
     setNotice({ kind: 'error', text: getErrorMessage(err) });
   }, []);
 
@@ -93,8 +101,8 @@ export default function AdminHotels() {
       setListLoading(true);
       try {
         const result = await listAllHotels(pageNumber);
-        setHotels(result.data);
-        setMeta(result.meta);
+        setHotels(result.data || []);
+        setMeta(result.meta || null);
         setNeedsLogin(false);
       } catch (err) {
         fail(err);
@@ -110,8 +118,8 @@ export default function AdminHotels() {
       setRoomsLoading(true);
       try {
         const result = await listRooms(id);
-        setRooms(result);
-        setARoomId((current) => (result.some((room) => room._id === current) ? current : result[0]?._id ?? ''));
+        setRooms(result || []);
+        setARoomId((current) => (result?.some((room) => room._id === current) ? current : result?.[0]?._id ?? ''));
       } catch (err) {
         setRooms([]);
         fail(err);
@@ -123,16 +131,22 @@ export default function AdminHotels() {
   );
 
   useEffect(() => {
-    loadHotels(page);
+    void (async () => {
+      await loadHotels(page);
+    })();
   }, [page, loadHotels]);
 
   useEffect(() => {
-    setStatuses(null);
-    if (hotelId) loadRooms(hotelId);
-    else setRooms([]);
+    const init = async () => {
+      setStatuses(null);
+      if (hotelId) {
+        await loadRooms(hotelId);
+      } else {
+        setRooms([]);
+      }
+    };
+    void init();
   }, [hotelId, loadRooms]);
-
-  // ------------------------------------------------------------------ actions
 
   async function handleCreateHotel(event: FormEvent) {
     event.preventDefault();
@@ -151,7 +165,7 @@ export default function AdminHotels() {
         amenities: splitList(hAmenities),
         photos,
       });
-      setNotice({ kind: 'ok', text: `Hotel "${created.name}" was created. Its id is ${created._id}.` });
+      setNotice({ kind: 'ok', text: `Hotel "${created.name}" was created.` });
       setHName(''); setHAddress(''); setHCity(''); setHCountry(''); setHDescription(''); setHAmenities(''); setHPhotos('');
       setPage(1);
       await loadHotels(1);
@@ -248,46 +262,55 @@ export default function AdminHotels() {
     }
   }
 
-  const selectedHotel = hotels.find((hotel) => hotel._id === hotelId);
+  const selectedHotel = hotels?.find((hotel) => hotel._id === hotelId) ?? null;
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Hotels administration</h1>
-      <p className={styles.subtitle}>Create hotels, add their rooms and control when rooms can be booked.</p>
+    <div className="max-w-6xl mx-auto px-4 py-12 space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900 mb-2">Hotels Administration</h1>
+        <p className="text-slate-500">Create hotels, add rooms, and control availability.</p>
+      </div>
 
       {needsLogin && (
-        <div className={`${styles.notice} ${styles.noticeInfo}`}>
-          You need to be logged in as an administrator to use this page.
+        <div className="rounded-lg bg-blue-50 p-4 text-blue-800 border border-blue-200">
+          You need to be logged in as an administrator.
         </div>
       )}
       {notice && (
-        <div className={`${styles.notice} ${notice.kind === 'ok' ? styles.noticeOk : styles.noticeError}`}>{notice.text}</div>
+        <div className={`rounded-lg p-4 border ${notice.kind === 'ok' ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-800 border-red-200'}`}>
+          {notice.text}
+        </div>
       )}
 
-      {/* ----------------------------------------------------------- hotel list */}
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>All hotels</h2>
+      {/* Hotels List */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h2 className="text-xl font-bold text-slate-900 mb-4">All Hotels</h2>
         {listLoading ? (
-          <div className={styles.empty}>Loading hotels&hellip;</div>
-        ) : hotels.length === 0 ? (
-          <div className={styles.empty}>No hotels yet. Create the first one below.</div>
+          <p className="text-slate-500">Loading hotels...</p>
+        ) : !hotels || hotels.length === 0 ? (
+          <p className="text-slate-500">No hotels yet. Create the first one below.</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className={styles.table}>
-              <thead>
-                <tr><th>Name</th><th>Location</th><th>Stars</th><th>Rating</th><th>Status</th><th /></tr>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Name</th>
+                  <th className="px-4 py-3 font-semibold">Location</th>
+                  <th className="px-4 py-3 font-semibold">Stars</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100">
                 {hotels.map((hotel) => (
-                  <tr key={hotel._id} className={hotel._id === hotelId ? styles.rowSelected : ''}>
-                    <td>{hotel.name}</td>
-                    <td>{hotel.city}, {hotel.country}</td>
-                    <td>{hotel.starClass}</td>
-                    <td>{hotel.ratingsCount > 0 ? hotel.averageRating.toFixed(1) : '-'}</td>
-                    <td>{hotel.isActive ? 'Active' : 'Deactivated'}</td>
-                    <td>
-                      <button type="button" className={`${styles.button} ${styles.small}`} onClick={() => setHotelId(hotel._id)}>
-                        Manage rooms
+                  <tr key={hotel._id} className={hotel._id === hotelId ? 'bg-teal-50' : ''}>
+                    <td className="px-4 py-4 font-medium text-slate-900">{hotel.name}</td>
+                    <td className="px-4 py-4">{hotel.city}, {hotel.country}</td>
+                    <td className="px-4 py-4">{hotel.starClass} ⭐</td>
+                    <td className="px-4 py-4">{hotel.isActive ? 'Active' : 'Deactivated'}</td>
+                    <td className="px-4 py-4 text-right">
+                      <button onClick={() => setHotelId(hotel._id)} className="text-teal-600 font-semibold hover:underline">
+                        Manage Rooms
                       </button>
                     </td>
                   </tr>
@@ -296,86 +319,72 @@ export default function AdminHotels() {
             </table>
           </div>
         )}
-        {meta && meta.totalPages > 1 && (
-          <div className={styles.pager}>
-            <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <span>Page {meta.page} of {meta.totalPages}</span>
-            <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} disabled={page >= meta.totalPages} onClick={() => setPage(page + 1)}>Next</button>
-          </div>
-        )}
-        <form
-          className={styles.form}
-          style={{ marginTop: 16 }}
-          onSubmit={(event) => { event.preventDefault(); setHotelId(manualId.trim()); }}
-        >
-          <label className={styles.field}>
-            Or manage a hotel by its id
-            <input value={manualId} onChange={(e) => setManualId(e.target.value)} placeholder="paste a hotel id" />
-          </label>
-          <div className={styles.actions}>
-            <button type="submit" className={`${styles.button} ${styles.buttonSecondary}`} disabled={!manualId.trim()}>Open</button>
-          </div>
-        </form>
       </section>
 
-      {/* -------------------------------------------------------- create hotel */}
-      <section className={styles.panel}>
-        <h2 className={styles.panelTitle}>Create a hotel</h2>
-        <form className={styles.form} onSubmit={handleCreateHotel}>
-          <label className={styles.field}>Name<input required maxLength={120} value={hName} onChange={(e) => setHName(e.target.value)} /></label>
-          <label className={styles.field}>Address<input required value={hAddress} onChange={(e) => setHAddress(e.target.value)} /></label>
-          <label className={styles.field}>City<input required value={hCity} onChange={(e) => setHCity(e.target.value)} /></label>
-          <label className={styles.field}>Country<input required value={hCountry} onChange={(e) => setHCountry(e.target.value)} /></label>
-          <label className={styles.field}>
-            Star class
-            <select value={hStars} onChange={(e) => setHStars(e.target.value)}>
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-          <label className={styles.field}>Amenities (comma separated)<input value={hAmenities} onChange={(e) => setHAmenities(e.target.value)} placeholder="WiFi, Pool, Parking" /></label>
-          <label className={`${styles.field} ${styles.wide}`}>Photo URLs (comma separated, max 5)<input value={hPhotos} onChange={(e) => setHPhotos(e.target.value)} placeholder="https://..., https://..." /></label>
-          <label className={`${styles.field} ${styles.wide}`}>Description<textarea value={hDescription} onChange={(e) => setHDescription(e.target.value)} /></label>
-          <div className={styles.actions}>
-            <button type="submit" className={styles.button} disabled={busy}>Create hotel</button>
-          </div>
-        </form>
-      </section>
+      {/* Create Hotel (Admin Only) */}
+      {isAdmin && (
+        <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <h2 className="text-xl font-bold text-slate-900 mb-6">Create a New Hotel</h2>
+          <form className="grid grid-cols-1 md:grid-cols-3 gap-4" onSubmit={handleCreateHotel}>
+            <label className={labelClass}>Name<input required value={hName} onChange={(e) => setHName(e.target.value)} className={inputClass} /></label>
+            <label className={labelClass}>Address<input required value={hAddress} onChange={(e) => setHAddress(e.target.value)} className={inputClass} /></label>
+            <label className={labelClass}>City<input required value={hCity} onChange={(e) => setHCity(e.target.value)} className={inputClass} /></label>
+            <label className={labelClass}>Country<input required value={hCountry} onChange={(e) => setHCountry(e.target.value)} className={inputClass} /></label>
+            <label className={labelClass}>Star Class
+              <select value={hStars} onChange={(e) => setHStars(e.target.value)} className={inputClass}>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className={labelClass}>Amenities<input value={hAmenities} onChange={(e) => setHAmenities(e.target.value)} placeholder="WiFi, Pool" className={inputClass} /></label>
+            <label className={`${labelClass} md:col-span-3`}>Description<textarea value={hDescription} onChange={(e) => setHDescription(e.target.value)} className={inputClass} rows={2} /></label>
+            <div className="md:col-span-3">
+              <button type="submit" disabled={busy} className={btnPrimary}>Create Hotel</button>
+            </div>
+          </form>
+        </section>
+      )}
 
-      {/* ---------------------------------------------------- selected hotel */}
-      {hotelId ? (
+      {/* Selected Hotel & Rooms */}
+      {hotelId && (
         <>
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>
-              Rooms of {selectedHotel ? selectedHotel.name : `hotel ${hotelId}`}
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-4">
+              Rooms of {selectedHotel ? selectedHotel.name : `Hotel ${hotelId}`}
             </h2>
             {roomsLoading ? (
-              <div className={styles.empty}>Loading rooms&hellip;</div>
-            ) : rooms.length === 0 ? (
-              <div className={styles.empty}>This hotel has no rooms yet.</div>
+              <p className="text-slate-500">Loading rooms...</p>
+            ) : !rooms || rooms.length === 0 ? (
+              <p className="text-slate-500 mb-4">This hotel has no rooms yet.</p>
             ) : (
-              <div style={{ overflowX: 'auto' }}>
-                <table className={styles.table}>
-                  <thead>
-                    <tr><th>Room</th><th>Type</th><th>Beds</th><th>Max guests</th><th>Price / night</th><th>Status</th><th /></tr>
+              <div className="overflow-x-auto mb-8">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold">Room</th>
+                      <th className="px-4 py-3 font-semibold">Type</th>
+                      <th className="px-4 py-3 font-semibold">Beds</th>
+                      <th className="px-4 py-3 font-semibold">Max Guests</th>
+                      <th className="px-4 py-3 font-semibold">Price/Night</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 text-right font-semibold">Action</th>
+                    </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {rooms.map((room) => (
                       <tr key={room._id}>
-                        <td>{room.name}</td>
-                        <td>{room.type}</td>
-                        <td>{room.beds}</td>
-                        <td>{room.maxOccupancy}</td>
-                        <td>{room.pricePerNight}</td>
-                        <td>{room.isActive ? 'Active' : 'Deactivated'}</td>
-                        <td>
-                          <div className={styles.actions}>
-                            <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} disabled={busy} onClick={() => handleToggleRoom(room)}>
-                              {room.isActive ? 'Deactivate' : 'Activate'}
-                            </button>
-                            <button type="button" className={`${styles.button} ${styles.buttonDanger} ${styles.small}`} disabled={busy} onClick={() => handleDeleteRoom(room)}>
-                              Delete
-                            </button>
-                          </div>
+                        <td className="px-4 py-4 font-medium text-slate-900">{room.name}</td>
+                        <td className="px-4 py-4">{room.type}</td>
+                        <td className="px-4 py-4">{room.beds}</td>
+                        <td className="px-4 py-4">{room.maxOccupancy}</td>
+                        <td className="px-4 py-4">{room.pricePerNight}</td>
+                        <td className="px-4 py-4">{room.isActive ? 'Active' : 'Deactivated'}</td>
+                        <td className="px-4 py-4 text-right space-x-2">
+                          <button onClick={() => handleToggleRoom(room)} disabled={busy} className={`${btnSecondary} !px-3 !py-1 text-xs`}>
+                            {room.isActive ? 'Deactivate' : 'Activate'}
+                          </button>
+                          <button onClick={() => handleDeleteRoom(room)} disabled={busy} className={`${btnDanger} !px-3 !py-1 text-xs`}>
+                            Delete
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -384,81 +393,41 @@ export default function AdminHotels() {
               </div>
             )}
 
-            <h3 style={{ margin: '20px 0 8px' }}>Add a room</h3>
-            <form className={styles.form} onSubmit={handleAddRoom}>
-              <label className={styles.field}>Room number / name<input required value={rName} onChange={(e) => setRName(e.target.value)} placeholder="101" /></label>
-              <label className={styles.field}>Type<input required value={rType} onChange={(e) => setRType(e.target.value)} placeholder="Double" /></label>
-              <label className={styles.field}>Beds<input required type="number" min={1} value={rBeds} onChange={(e) => setRBeds(e.target.value)} /></label>
-              <label className={styles.field}>Max guests<input required type="number" min={1} value={rOccupancy} onChange={(e) => setROccupancy(e.target.value)} /></label>
-              <label className={styles.field}>Price per night<input required type="number" min={0.01} step="0.01" value={rPrice} onChange={(e) => setRPrice(e.target.value)} /></label>
-              <div className={styles.actions}>
-                <button type="submit" className={styles.button} disabled={busy}>Add room</button>
+            <h3 className="text-lg font-bold text-slate-900 mt-6 mb-4">Add a New Room</h3>
+            <form className="grid grid-cols-1 md:grid-cols-3 gap-4" onSubmit={handleAddRoom}>
+              <label className={labelClass}>Room Name<input required value={rName} onChange={(e) => setRName(e.target.value)} className={inputClass} placeholder="101" /></label>
+              <label className={labelClass}>Type<input required value={rType} onChange={(e) => setRType(e.target.value)} className={inputClass} placeholder="Double" /></label>
+              <label className={labelClass}>Beds<input required type="number" min={1} value={rBeds} onChange={(e) => setRBeds(e.target.value)} className={inputClass} /></label>
+              <label className={labelClass}>Max Guests<input required type="number" min={1} value={rOccupancy} onChange={(e) => setROccupancy(e.target.value)} className={inputClass} /></label>
+              <label className={labelClass}>Price/Night<input required type="number" min={0.01} step="0.01" value={rPrice} onChange={(e) => setRPrice(e.target.value)} className={inputClass} /></label>
+              <div className="flex items-end">
+                <button type="submit" disabled={busy} className={btnPrimary}>Add Room</button>
               </div>
             </form>
           </section>
 
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Room availability</h2>
-            <p className={styles.muted}>
-              Dates work like check-in and check-out: the end date is the check-out day, so 1 Dec to 5 Dec covers 4 nights.
-              Rooms can only be booked inside a bookable date range.
-            </p>
-            <form className={styles.form} onSubmit={handleAvailability}>
-              <label className={styles.field}>
-                Room
-                <select value={aRoomId} onChange={(e) => setARoomId(e.target.value)}>
-                  {rooms.length === 0 && <option value="">No rooms</option>}
-                  {rooms.map((room) => <option key={room._id} value={room._id}>{room.name} ({room.type})</option>)}
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <h2 className="text-xl font-bold text-slate-900 mb-4">Room Availability</h2>
+            <form className="grid grid-cols-1 md:grid-cols-4 gap-4" onSubmit={handleAvailability}>
+              <label className={labelClass}>Room
+                <select value={aRoomId} onChange={(e) => setARoomId(e.target.value)} className={inputClass}>
+                  {(!rooms || rooms.length === 0) && <option value="">No rooms available</option>}
+                  {rooms?.map((room) => <option key={room._id} value={room._id}>{room.name}</option>)}
                 </select>
               </label>
-              <label className={styles.field}>
-                Action
-                <select value={aAction} onChange={(e) => setAAction(e.target.value as AvailabilityAction)}>
-                  {(Object.keys(ACTION_LABELS) as AvailabilityAction[]).map((key) => (
-                    <option key={key} value={key}>{ACTION_LABELS[key]}</option>
-                  ))}
+              <label className={labelClass}>Action
+                <select value={aAction} onChange={(e) => setAAction(e.target.value as AvailabilityAction)} className={inputClass}>
+                  {(Object.keys(ACTION_LABELS) as AvailabilityAction[]).map((key) => <option key={key} value={key}>{ACTION_LABELS[key]}</option>)}
                 </select>
               </label>
-              <label className={styles.field}>Start date<input type="date" value={aStart} onChange={(e) => setAStart(e.target.value)} /></label>
-              <label className={styles.field}>End date<input type="date" value={aEnd} min={aStart} onChange={(e) => setAEnd(e.target.value)} /></label>
-              <div className={styles.actions}>
-                <button type="submit" className={styles.button} disabled={busy || rooms.length === 0}>Apply</button>
+              <label className={labelClass}>Start Date<input type="date" value={aStart} onChange={(e) => setAStart(e.target.value)} className={inputClass} /></label>
+              <label className={labelClass}>End Date<input type="date" value={aEnd} min={aStart} onChange={(e) => setAEnd(e.target.value)} className={inputClass} /></label>
+              <div className="md:col-span-4">
+                <button type="submit" disabled={busy || !rooms || rooms.length === 0} className={btnPrimary}>Apply Availability</button>
               </div>
             </form>
-          </section>
-
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Check room status</h2>
-            <form className={styles.form} onSubmit={handleStatuses}>
-              <label className={styles.field}>From<input type="date" value={sFrom} onChange={(e) => setSFrom(e.target.value)} /></label>
-              <label className={styles.field}>To<input type="date" value={sTo} min={sFrom} onChange={(e) => setSTo(e.target.value)} /></label>
-              <div className={styles.actions}>
-                <button type="submit" className={`${styles.button} ${styles.buttonSecondary}`} disabled={busy}>Show status</button>
-              </div>
-            </form>
-            {statuses && (
-              <div style={{ overflowX: 'auto', marginTop: 12 }}>
-                <table className={styles.table}>
-                  <thead><tr><th>Room</th><th>Type</th><th>Status</th><th>Reservations</th></tr></thead>
-                  <tbody>
-                    {statuses.map((row) => (
-                      <tr key={row.roomId}>
-                        <td>{row.name}</td>
-                        <td>{row.type}</td>
-                        <td>{row.status}{row.isActive ? '' : ' (deactivated)'}</td>
-                        <td>{row.bookedReferences.filter(Boolean).join(', ') || '-'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </section>
         </>
-      ) : (
-        <div className={`${styles.notice} ${styles.noticeInfo}`}>
-          Choose a hotel from the list above (Manage rooms) to add rooms and set availability.
-        </div>
       )}
     </div>
   );

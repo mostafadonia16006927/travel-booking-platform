@@ -12,6 +12,8 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../common/types/jwt-payload.type';
 import { NotificationsService } from './notifications.service';
 
+
+
 @ApiTags('Notifications')
 @ApiBearerAuth('access-token')
 @Controller('notifications')

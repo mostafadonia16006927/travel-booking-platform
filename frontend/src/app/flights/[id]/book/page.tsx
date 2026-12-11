@@ -8,47 +8,33 @@ import PassengerForm from "@/components/bookings/PassengerForm";
 import PriceSummary from "@/components/bookings/PriceSummary";
 import PolicyAcceptance from "@/components/bookings/PolicyAcceptance";
 import StripePayment from "@/components/bookings/StripePayment";
-import { FlightBooking, HoldResponse, Passenger, PassengerType } from "@/types/booking";
+import { FlightBooking, HoldResponse, Passenger } from "@/types/booking";
 
-const emptyPassenger = (type: PassengerType): Passenger => ({
-  firstName: "",
-  lastName: "",
+const emptyPassenger = (): Passenger => ({
+  fullName: "",
   dateOfBirth: "",
-  type,
-  extraBaggage: 0,
+  passportOrIdNumber: "",
+  extraBaggage: { bags: 0, weightPerBagKg: 0 },
 });
-
-function ageOn(dob: string) {
-  const d = new Date(dob);
-  const now = new Date();
-  let age = now.getFullYear() - d.getFullYear();
-  const m = now.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
-  return age;
-}
 
 function validate(passengers: Passenger[]) {
   const errors: Record<number, string> = {};
   passengers.forEach((p, i) => {
-    if (!p.firstName.trim() || !p.lastName.trim()) {
-      errors[i] = "First and last name are required.";
+    if (!p.fullName.trim()) {
+      errors[i] = "Full name is required.";
     } else if (!p.dateOfBirth || isNaN(new Date(p.dateOfBirth).getTime())) {
       errors[i] = "A valid date of birth is required.";
-    } else if (new Date(p.dateOfBirth) > new Date()) {
-      errors[i] = "Date of birth cannot be in the future.";
-    } else {
-      const age = ageOn(p.dateOfBirth);
-      if (p.type === "adult" && age < 12) errors[i] = "Adults must be 12 or older.";
-      if (p.type === "child" && (age < 2 || age >= 12)) errors[i] = "Children must be 2-11 years old.";
-      if (p.type === "infant" && age >= 2) errors[i] = "Infants must be under 2 years old.";
+    } else if (!p.passportOrIdNumber.trim() || p.passportOrIdNumber.length < 3) {
+      errors[i] = "Passport or ID number is required (min 3 chars).";
     }
   });
   return errors;
 }
 
-function errMsg(e: any): string {
-  const m = e?.response?.data?.message;
-  return Array.isArray(m) ? m.join(", ") : m || "Something went wrong. Please try again.";
+function errMsg(e: unknown): string {
+  const error = e as { response?: { data?: { message?: string | string[] } }; message?: string };
+  const m = error?.response?.data?.message;
+  return Array.isArray(m) ? m.join(", ") : m || error?.message || "Something went wrong. Please try again.";
 }
 
 function BookingCheckout() {
@@ -71,11 +57,10 @@ function BookingCheckout() {
   const [paying, setPaying] = useState(false);
   const [payment, setPayment] = useState<{ paymentId: string; clientSecret: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
-  const [passengers, setPassengers] = useState<Passenger[]>([
-    ...Array.from({ length: adults }, () => emptyPassenger("adult")),
-    ...Array.from({ length: children }, () => emptyPassenger("child")),
-    ...Array.from({ length: infants }, () => emptyPassenger("infant")),
-  ]);
+  
+  const [passengers, setPassengers] = useState<Passenger[]>(
+    Array.from({ length: adults + children + infants }, () => emptyPassenger())
+  );
 
   const held = useRef(false);
 
@@ -95,15 +80,27 @@ function BookingCheckout() {
     const errors = validate(passengers);
     setFieldErrors(errors);
     if (Object.keys(errors).length) return;
-
     setSubmitting(true);
     setError("");
     try {
       const created = await createFlightBooking({
         flightId: id,
-        holdId: hold.holdId,
         cabinClass: cabin,
-        passengers,
+        passengers: passengers.map((p) => {
+          const bags = p.extraBaggage?.bags ?? 0;
+          return {
+            fullName: p.fullName,
+            dateOfBirth: p.dateOfBirth,
+            passportOrIdNumber: p.passportOrIdNumber,
+            // Only send extraBaggage if bags > 0 to avoid validation errors
+            ...(bags > 0 && {
+              extraBaggage: {
+                bags: bags,
+                weightPerBagKg: 20, 
+              },
+            }),
+          };
+        }),
       });
       setBooking(created);
     } catch (e) {
@@ -133,10 +130,7 @@ function BookingCheckout() {
       <div className="mx-auto max-w-xl space-y-4 p-6">
         <h1 className="text-2xl font-bold">Your seat hold has expired</h1>
         <p>The seats were released. Please search again.</p>
-        <button
-          className="rounded bg-blue-600 px-4 py-2 text-white"
-          onClick={() => router.push("/flights")}
-        >
+        <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => router.push("/flights")}>
           Search again
         </button>
       </div>
@@ -148,10 +142,7 @@ function BookingCheckout() {
       <div className="mx-auto max-w-xl space-y-4 p-6">
         <h1 className="text-2xl font-bold">Could not hold seats</h1>
         <p className="text-red-600">{error}</p>
-        <button
-          className="rounded bg-blue-600 px-4 py-2 text-white"
-          onClick={() => router.push("/flights")}
-        >
+        <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => router.push("/flights")}>
           Back to flights
         </button>
       </div>

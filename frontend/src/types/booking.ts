@@ -1,11 +1,13 @@
 export type PassengerType = "adult" | "child" | "infant";
 
 export interface Passenger {
-  firstName: string;
-  lastName: string;
+  fullName: string;
   dateOfBirth: string; // YYYY-MM-DD
-  type: PassengerType;
-  extraBaggage: number;
+  passportOrIdNumber: string;
+  extraBaggage?: {
+    bags: number;
+    weightPerBagKg?: number;
+  };
 }
 
 export interface HoldPayload {
@@ -23,8 +25,6 @@ export interface HoldResponse {
 
 export interface CreateBookingPayload {
   flightId: string;
-  holdId: string;
-  cabinClass: string;
   passengers: Passenger[];
 }
 

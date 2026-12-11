@@ -1,4 +1,4 @@
-import api from "./axios";
+import { api } from "./axios";
 import { Payment } from "@/types/booking";
 
 export interface CreatePaymentResult {
@@ -7,10 +7,11 @@ export interface CreatePaymentResult {
 }
 
 export const createPayment = async (
-  bookingId: string
+  bookingId: string,
+  bookingType: string = "flight" // <-- Add this second parameter
 ): Promise<CreatePaymentResult> => {
   const { data } = await api.post("/payments", {
-    bookingType: "flight",
+    bookingType,
     bookingId,
   });
   return {
@@ -18,6 +19,8 @@ export const createPayment = async (
     clientSecret: data.clientSecret,
   };
 };
+
+
 
 export const retryPayment = async (
   paymentId: string

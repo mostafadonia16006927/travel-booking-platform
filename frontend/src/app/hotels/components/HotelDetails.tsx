@@ -1,6 +1,6 @@
 'use client';
-
 import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   getAvailableRooms,
@@ -11,18 +11,12 @@ import {
 } from '../lib/hotels-api';
 import type { AvailableRoom, HotelDetails as HotelDetailsData, ReviewsPage } from '../lib/types';
 import RoomSelector from './RoomSelector';
-import styles from './hotels.module.css';
 
-/**
- * Where "Continue to booking" sends the guest. This page belongs to the member who builds
- * hotel bookings: ask them for the real path and change this one line if it differs.
- */
-const BOOKING_PATH = '/hotel-bookings/new';
+const BOOKING_PATH = '/hotels';
 
 function todayLocal() {
   return new Date().toLocaleDateString('en-CA');
 }
-
 function nightsBetween(checkIn: string, checkOut: string) {
   const ms = new Date(`${checkOut}T00:00:00Z`).getTime() - new Date(`${checkIn}T00:00:00Z`).getTime();
   return Math.round(ms / 86_400_000);
@@ -33,94 +27,87 @@ export default function HotelDetails() {
   const id = params.id;
   const router = useRouter();
   const searchParams = useSearchParams();
-
   const checkIn = searchParams.get('checkIn') ?? '';
   const checkOut = searchParams.get('checkOut') ?? '';
   const guests = Math.max(1, Number(searchParams.get('guests') ?? 1) || 1);
 
-  // ---- hotel
   const [hotel, setHotel] = useState<HotelDetailsData | null>(null);
   const [hotelError, setHotelError] = useState('');
   const [hotelLoading, setHotelLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(0);
 
-  // ---- rooms
   const [rooms, setRooms] = useState<AvailableRoom[] | null>(null);
   const [roomsError, setRoomsError] = useState('');
   const [roomsLoading, setRoomsLoading] = useState(false);
 
-  // ---- reviews
   const [reviews, setReviews] = useState<ReviewsPage | null>(null);
   const [reviewPage, setReviewPage] = useState(1);
 
-  // ---- date form
   const [formCheckIn, setFormCheckIn] = useState(checkIn);
   const [formCheckOut, setFormCheckOut] = useState(checkOut);
   const [formGuests, setFormGuests] = useState(String(guests));
   const [formError, setFormError] = useState('');
 
-  // Load the hotel once.
   useEffect(() => {
-    let cancelled = false;
-    setHotelLoading(true);
-    getHotel(id)
-      .then((data) => {
-        if (cancelled) return;
-        setHotel(data);
-        setHotelError('');
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setHotelError(getErrorStatus(err) === 404 ? 'This hotel was not found or is no longer available.' : getErrorMessage(err));
-      })
-      .finally(() => {
+    const fetchHotel = async () => {
+      let cancelled = false;
+      setHotelLoading(true);
+      try {
+        const data = await getHotel(id);
+        if (!cancelled) {
+          setHotel(data);
+          setHotelError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setHotelError(getErrorStatus(err) === 404 ? 'This hotel was not found.' : getErrorMessage(err));
+        }
+      } finally {
         if (!cancelled) setHotelLoading(false);
-      });
-    return () => {
-      cancelled = true;
+      }
+      return () => { cancelled = true; };
     };
+    void fetchHotel();
   }, [id]);
 
-  // Load the free rooms whenever the dates in the URL change.
   useEffect(() => {
-    if (!checkIn || !checkOut) {
-      setRooms(null);
-      setRoomsError('');
-      return;
-    }
-    let cancelled = false;
-    setRoomsLoading(true);
-    setRoomsError('');
-    getAvailableRooms(id, checkIn, checkOut)
-      .then((data) => {
-        if (!cancelled) setRooms(data);
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
+    const fetchRooms = async () => {
+      if (!checkIn || !checkOut) {
         setRooms(null);
-        setRoomsError(getErrorMessage(err));
-      })
-      .finally(() => {
+        setRoomsError('');
+        return;
+      }
+      let cancelled = false;
+      setRoomsLoading(true);
+      setRoomsError('');
+      try {
+        const data = await getAvailableRooms(id, checkIn, checkOut);
+        if (!cancelled) setRooms(data);
+      } catch (err) {
+        if (!cancelled) {
+          setRooms(null);
+          setRoomsError(getErrorMessage(err));
+        }
+      } finally {
         if (!cancelled) setRoomsLoading(false);
-      });
-    return () => {
-      cancelled = true;
+      }
+      return () => { cancelled = true; };
     };
+    void fetchRooms();
   }, [id, checkIn, checkOut]);
 
-  // Load reviews (10 per page).
   useEffect(() => {
-    let cancelled = false;
-    getHotelReviews(id, reviewPage)
-      .then((data) => {
+    const fetchReviews = async () => {
+      let cancelled = false;
+      try {
+        const data = await getHotelReviews(id, reviewPage);
         if (!cancelled) setReviews(data);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setReviews(null);
-      });
-    return () => {
-      cancelled = true;
+      }
+      return () => { cancelled = true; };
     };
+    void fetchReviews();
   }, [id, reviewPage]);
 
   function handleDates(event: FormEvent) {
@@ -141,15 +128,15 @@ export default function HotelDetails() {
       checkOut,
       guests: String(guests),
     });
-    router.push(`${BOOKING_PATH}?${next.toString()}`);
+    router.push(`/hotels/${id}/book?${next.toString()}`);
   }
 
-  if (hotelLoading) return <div className={styles.page}><div className={styles.empty}>Loading hotel&hellip;</div></div>;
+  if (hotelLoading) return <div className="p-12 text-center text-slate-500">Loading hotel...</div>;
   if (hotelError || !hotel) {
     return (
-      <div className={styles.page}>
-        <div className={`${styles.notice} ${styles.noticeError}`}>{hotelError || 'Hotel not found.'}</div>
-        <button type="button" className={styles.button} onClick={() => router.push('/hotels')}>
+      <div className="max-w-4xl mx-auto p-12 text-center">
+        <div className="bg-red-50 text-red-700 p-4 rounded-xl border border-red-200">{hotelError || 'Hotel not found.'}</div>
+        <button type="button" className="mt-4 text-teal-600 font-semibold hover:underline" onClick={() => router.push('/hotels')}>
           Back to search
         </button>
       </div>
@@ -161,127 +148,110 @@ export default function HotelDetails() {
   const tiers = [...(hotel.policy?.cancellationTiers ?? [])].sort((a, b) => b.daysBeforeCheckIn - a.daysBeforeCheckIn);
 
   return (
-    <div className={styles.page}>
-      <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} onClick={() => router.back()}>
-        &larr; Back
+    <div className="max-w-6xl mx-auto px-4 py-8">
+      <button type="button" className="mb-6 text-sm font-semibold text-slate-500 hover:text-teal-600" onClick={() => router.back()}>
+        ← Back to search
       </button>
 
-      <h1 className={styles.title} style={{ marginTop: 12 }}>{hotel.name}</h1>
-      <p className={styles.subtitle}>
-        <span className={styles.stars}>{'★'.repeat(hotel.starClass)}</span> &middot; {hotel.address}, {hotel.city},{' '}
-        {hotel.country} &middot;{' '}
-        {hotel.ratingsCount > 0
-          ? `Rating ${hotel.averageRating.toFixed(1)} / 5 (${hotel.ratingsCount})`
-          : 'No ratings yet'}
+      <h1 className="text-4xl font-extrabold text-slate-900 mb-2">{hotel.name}</h1>
+      <p className="text-lg text-slate-600 mb-8">
+        <span className="text-amber-500 font-bold">{'★'.repeat(hotel.starClass)}</span> · {hotel.address}, {hotel.city}, {hotel.country} ·{' '}
+        {hotel.ratingsCount > 0 ? `Rating ${hotel.averageRating.toFixed(1)} / 5 (${hotel.ratingsCount})` : 'No ratings yet'}
       </p>
 
-      {/* ---------------------------------------------------------------- photos */}
       {photos.length > 0 ? (
-        <div className={styles.gallery}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photos[activePhoto] ?? photos[0]} alt={hotel.name} className={styles.galleryMain} />
-          <div className={styles.thumbs}>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-2 mb-8 rounded-2xl overflow-hidden h-[400px]">
+          <img src={photos[activePhoto] ?? photos[0]} alt={hotel.name} className="md:col-span-3 w-full h-full object-cover" />
+          <div className="hidden md:flex flex-col gap-2 overflow-y-auto">
             {photos.map((photo, index) => (
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 key={photo + index}
                 src={photo}
-                alt={`${hotel.name} photo ${index + 1}`}
-                className={`${styles.thumb} ${index === activePhoto ? styles.thumbActive : ''}`}
+                alt={`${hotel.name} ${index + 1}`}
+                className={`w-full h-24 object-cover cursor-pointer border-2 transition ${index === activePhoto ? 'border-teal-500' : 'border-transparent hover:border-teal-300'}`}
                 onClick={() => setActivePhoto(index)}
               />
             ))}
           </div>
         </div>
       ) : (
-        <div className={styles.cardPlaceholder} style={{ height: 240, borderRadius: 12, marginBottom: 16 }}>
+        <div className="w-full h-64 bg-slate-100 rounded-2xl flex items-center justify-center text-slate-400 mb-8 border border-slate-200">
           No photos available
         </div>
       )}
 
-      <div className={styles.columns}>
-        <div>
-          {/* ----------------------------------------------------------- about */}
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>About this hotel</h2>
-            <p>{hotel.description || 'No description has been added yet.'}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-8">
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h2 className="text-2xl font-bold text-slate-900 mb-4">About this hotel</h2>
+            <p className="text-slate-600 leading-relaxed">{hotel.description || 'No description has been added yet.'}</p>
             {hotel.amenities?.length > 0 && (
-              <div className={styles.tags}>
+              <div className="flex flex-wrap gap-2 mt-6">
                 {hotel.amenities.map((amenity) => (
-                  <span key={amenity} className={styles.tag}>{amenity}</span>
+                  <span key={amenity} className="bg-teal-50 text-teal-700 px-3 py-1 rounded-full text-sm font-semibold">{amenity}</span>
                 ))}
               </div>
             )}
           </section>
 
-          {/* ------------------------------------------------------------ rooms */}
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Rooms and prices</h2>
-            <form className={styles.form} onSubmit={handleDates} noValidate>
-              <label className={styles.field}>
-                Check-in
-                <input type="date" value={formCheckIn} min={todayLocal()} onChange={(e) => setFormCheckIn(e.target.value)} />
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6">Rooms and prices</h2>
+            <form className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8" onSubmit={handleDates} noValidate>
+              <label className="text-sm font-semibold text-slate-700">Check-in
+                <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none" value={formCheckIn} min={todayLocal()} onChange={(e) => setFormCheckIn(e.target.value)} />
               </label>
-              <label className={styles.field}>
-                Check-out
-                <input type="date" value={formCheckOut} min={formCheckIn || todayLocal()} onChange={(e) => setFormCheckOut(e.target.value)} />
+              <label className="text-sm font-semibold text-slate-700">Check-out
+                <input type="date" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none" value={formCheckOut} min={formCheckIn || todayLocal()} onChange={(e) => setFormCheckOut(e.target.value)} />
               </label>
-              <label className={styles.field}>
-                Guests
-                <input type="number" min={1} value={formGuests} onChange={(e) => setFormGuests(e.target.value)} />
+              <label className="text-sm font-semibold text-slate-700">Guests
+                <input type="number" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none" min={1} value={formGuests} onChange={(e) => setFormGuests(e.target.value)} />
               </label>
-              <div className={styles.actions}>
-                <button type="submit" className={styles.button}>Check availability</button>
+              <div className="flex items-end">
+                <button type="submit" className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700 transition">Check availability</button>
               </div>
             </form>
-            {formError && <div className={`${styles.notice} ${styles.noticeError}`} style={{ marginTop: 12 }}>{formError}</div>}
+            {formError && <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 border border-red-200">{formError}</div>}
 
-            <div style={{ marginTop: 16 }}>
-              {!checkIn || !checkOut ? (
-                <div className={`${styles.notice} ${styles.noticeInfo}`}>
-                  Choose your dates to see which rooms are available and what they cost.
-                </div>
-              ) : roomsLoading ? (
-                <div className={styles.empty}>Checking availability&hellip;</div>
-              ) : roomsError ? (
-                <div className={`${styles.notice} ${styles.noticeError}`}>{roomsError}</div>
-              ) : rooms ? (
-                <RoomSelector
-                  key={`${checkIn}-${checkOut}`}
-                  rooms={rooms}
-                  guests={guests}
-                  nights={nights}
-                  onContinue={handleContinue}
-                />
-              ) : null}
-            </div>
+            {!checkIn || !checkOut ? (
+              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-500">
+                Choose your dates to see which rooms are available and what they cost.
+              </div>
+            ) : roomsLoading ? (
+              <div className="p-8 text-center text-slate-500">Checking availability...</div>
+            ) : roomsError ? (
+              <div className="rounded-lg bg-red-50 p-4 text-red-700 border border-red-200">{roomsError}</div>
+            ) : rooms ? (
+              <RoomSelector key={`${checkIn}-${checkOut}`} rooms={rooms} guests={guests} nights={nights} onContinue={handleContinue} />
+            ) : null}
           </section>
 
-          {/* ---------------------------------------------------------- reviews */}
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Guest reviews</h2>
+          <section className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-2xl font-bold text-slate-900">Guest reviews</h2>
+              <Link href={`/hotels/${id}/reviews`} className="text-sm font-semibold text-teal-600 hover:underline">
+                View all reviews & write one
+              </Link>
+            </div>
             {!reviews || reviews.data.length === 0 ? (
-              <p className={styles.muted}>There are no reviews yet.</p>
+              <p className="text-slate-500">There are no reviews yet.</p>
             ) : (
               <>
-                {reviews.data.map((review) => (
-                  <div key={review._id} className={styles.review}>
-                    <div>
-                      <span className={styles.stars}>{'★'.repeat(review.rating)}</span>{' '}
-                      <span className={styles.muted}>{new Date(review.createdAt).toLocaleDateString()}</span>
+                <div className="space-y-6">
+                  {reviews.data.map((review) => (
+                    <div key={review._id} className="border-b border-slate-100 pb-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-amber-500">{'★'.repeat(review.rating)}</span>
+                        <span className="text-sm text-slate-400">{new Date(review.createdAt).toLocaleDateString()}</span>
+                      </div>
+                      {review.comment && <p className="text-slate-700">{review.comment}</p>}
                     </div>
-                    {review.comment && <p style={{ margin: '4px 0 0' }}>{review.comment}</p>}
-                  </div>
-                ))}
+                  ))}
+                </div>
                 {reviews.meta.totalPages > 1 && (
-                  <div className={styles.pager}>
-                    <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} disabled={reviewPage <= 1} onClick={() => setReviewPage(reviewPage - 1)}>
-                      Previous
-                    </button>
-                    <span>Page {reviews.meta.page} of {reviews.meta.totalPages}</span>
-                    <button type="button" className={`${styles.button} ${styles.buttonSecondary} ${styles.small}`} disabled={reviewPage >= reviews.meta.totalPages} onClick={() => setReviewPage(reviewPage + 1)}>
-                      Next
-                    </button>
+                  <div className="flex justify-center gap-4 mt-6">
+                    <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50" disabled={reviewPage <= 1} onClick={() => setReviewPage(reviewPage - 1)}>Previous</button>
+                    <span className="text-sm py-2 text-slate-600">Page {reviews.meta.page} of {reviews.meta.totalPages}</span>
+                    <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50" disabled={reviewPage >= reviews.meta.totalPages} onClick={() => setReviewPage(reviewPage + 1)}>Next</button>
                   </div>
                 )}
               </>
@@ -289,37 +259,29 @@ export default function HotelDetails() {
           </section>
         </div>
 
-        {/* ------------------------------------------------------------ policies */}
         <aside>
-          <section className={styles.panel}>
-            <h2 className={styles.panelTitle}>Hotel policies</h2>
-            <p>
-              <strong>Check-in:</strong> from {hotel.policy?.checkInTime ?? '14:00'}
-              <br />
-              <strong>Check-out:</strong> until {hotel.policy?.checkOutTime ?? '12:00'}
-            </p>
-            <p><strong>Cancellation and refunds</strong></p>
-            {tiers.length === 0 ? (
-              <p className={styles.muted}>No refund is given for cancellations.</p>
-            ) : (
-              <table className={styles.table}>
-                <thead>
-                  <tr><th>Cancel at least</th><th>Refund</th></tr>
-                </thead>
-                <tbody>
-                  {tiers.map((tier) => (
-                    <tr key={tier.daysBeforeCheckIn}>
-                      <td>{tier.daysBeforeCheckIn} {tier.daysBeforeCheckIn === 1 ? 'day' : 'days'} before check-in</td>
-                      <td>{tier.refundPercent}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <p className={styles.muted} style={{ marginTop: 8 }}>
-              If you cancel later than every period listed above, no refund is given.
-            </p>
-          </section>
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm sticky top-24">
+            <h2 className="text-xl font-bold text-slate-900 mb-4">Hotel policies</h2>
+            <div className="space-y-4 text-sm text-slate-700">
+              <p><strong className="text-slate-900">Check-in:</strong> from {hotel.policy?.checkInTime ?? '14:00'}</p>
+              <p><strong className="text-slate-900">Check-out:</strong> until {hotel.policy?.checkOutTime ?? '12:00'}</p>
+              <div className="pt-4 border-t border-slate-100">
+                <p className="font-bold text-slate-900 mb-2">Cancellation and refunds</p>
+                {tiers.length === 0 ? (
+                  <p className="text-slate-500">No refund is given for cancellations.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {tiers.map((tier) => (
+                      <li key={tier.daysBeforeCheckIn} className="flex justify-between">
+                        <span>{tier.daysBeforeCheckIn} days before</span>
+                        <span className="font-semibold text-teal-600">{tier.refundPercent}% refund</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
         </aside>
       </div>
     </div>
